@@ -51,4 +51,4 @@ In `enforce` mode, proceed only when the check permits it. In `shadow` mode, Shi
 
 ## License
 
-[MIT](LICENSE) © 2026 iEXExchanger
+[MIT](LICENSE) © 2027 iEXExchanger

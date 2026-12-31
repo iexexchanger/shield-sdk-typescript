@@ -1,6 +1,6 @@
 {
   "name": "@iexexchanger/shield-sdk-typescript",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "type": "module",
   "license": "MIT",
   "publishConfig": {

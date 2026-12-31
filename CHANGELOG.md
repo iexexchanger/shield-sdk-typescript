@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.2 · 2026-12-31
+
+- Update the copyright year to 2027 in the MIT license and README.
+
 ## 1.0.1 · 2026-12-31
 
 - Include Node.js types so standalone TypeScript projects can use network addresses and report downloads.
