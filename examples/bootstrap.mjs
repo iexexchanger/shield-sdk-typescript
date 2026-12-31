@@ -1,4 +1,4 @@
-import { Shield, ShieldError } from "@iexexchanger/shield-sdk-typescript";
+import { Shield, ShieldError } from "@iexexchanger/shield";
 
 /**
  * Run one console example without logging raw errors or connection settings.

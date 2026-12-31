@@ -7,7 +7,7 @@ The SDK lets your server check a request before it creates an account, accepts a
 ## Install
 
 ```sh
-npm install @iexexchanger/shield-sdk-typescript
+npm install @iexexchanger/shield
 ```
 
 [Requirements](docs/installation.md) · [Examples](examples/README.md) · [API reference](docs/api.md)
@@ -17,7 +17,7 @@ npm install @iexexchanger/shield-sdk-typescript
 Copy the private URL, API key, policy version, and mode from your Shield dashboard. Keep the key and URL on your server.
 
 ```ts
-import { Shield } from "@iexexchanger/shield-sdk-typescript";
+import { Shield } from "@iexexchanger/shield";
 
 const shield = Shield.connect({
   apiKey: "YOUR_API_KEY",

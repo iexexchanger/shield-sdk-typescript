@@ -51,7 +51,7 @@ An email string is transmitted in `email.address` and an IP string in `network.i
 For a job that might resume after an interruption, prepare its request once. The short form generates new defaults on each call, so a key alone cannot reproduce its original bytes.
 
 ```ts
-import type { Assessment, ScreenInput, Shield } from "@iexexchanger/shield-sdk-typescript";
+import type { Assessment, ScreenInput, Shield } from "@iexexchanger/shield";
 
 /**
  * The storage callback must finish before the first submission. Recover a pending

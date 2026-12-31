@@ -27,7 +27,7 @@ jobs:
           sed -n '/^```ts$/,/^```$/p' docs/installation.md | sed '1d;$d' > "$consumer/check.mts"
           cd "$consumer"
           npm install --ignore-scripts --no-fund --no-audit "./$archive"
-          cmp "$GITHUB_WORKSPACE/LICENSE" node_modules/@iexexchanger/shield-sdk-typescript/LICENSE
+          cmp "$GITHUB_WORKSPACE/LICENSE" node_modules/@iexexchanger/shield/LICENSE
           printf '%s\n' '{"compilerOptions":{"strict":true,"module":"NodeNext","target":"ES2022","types":[]}}' > tsconfig.json
           "$GITHUB_WORKSPACE/node_modules/.bin/tsc" -p tsconfig.json
           node check.mjs

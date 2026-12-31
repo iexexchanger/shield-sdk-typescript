@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.3 · 2026-12-31
+
+- Install [`@iexexchanger/shield`](https://www.npmjs.com/package/@iexexchanger/shield) and use the same name in imports. The client API is unchanged.
+- To migrate an existing app, replace `@iexexchanger/shield-sdk-typescript` in its dependencies and imports.
+
 ## 1.0.2 · 2026-12-31
 
 - Update the copyright year to 2027 in the MIT license and README.
