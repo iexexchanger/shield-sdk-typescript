@@ -1,4 +1,4 @@
-# Shield
+# iEX Shield for TypeScript
 
 Shield helps protect your site from fake signups, spam orders, and email abuse.
 
