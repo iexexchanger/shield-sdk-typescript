@@ -1,16 +1,18 @@
-# Install Shield
+# Install iEX Shield
 
-Sign in to GitHub with an account that can read [shield-sdk-typescript](https://github.com/iexexchanger/shield-sdk-typescript). Download the [compiled package](https://github.com/iexexchanger/shield-sdk-typescript/releases/download/v1.0.0/iexexchanger-shield-sdk-typescript-1.0.0.tgz) or use GitHub CLI from your application directory.
-
-```sh
-gh release download v1.0.0 --repo iexexchanger/shield-sdk-typescript --pattern '*.tgz'
-npm install ./iexexchanger-shield-sdk-typescript-1.0.0.tgz
-```
-
-To build from the tagged source with Git over SSH, use the following command with npm lifecycle scripts enabled.
+Use Node.js 22 or later. The SDK is an ES module for server applications. Run this command in your application directory to install the SDK from [npm](https://www.npmjs.com/package/@iexexchanger/shield-sdk-typescript).
 
 ```sh
-npm install 'git+ssh://git@github.com/iexexchanger/shield-sdk-typescript.git#v1.0.0'
+npm install @iexexchanger/shield-sdk-typescript
 ```
 
-[Connect your site](../README.md#connect)
+Check the installed version with `npm ls @iexexchanger/shield-sdk-typescript`. You can run the following example without a Shield account or a network connection.
+
+```ts
+import { Shield } from "@iexexchanger/shield-sdk-typescript";
+
+const attempt = Shield.local().checks.prepareScreen({ email: "alex@example.com" });
+console.log(attempt.attempt_id);
+```
+
+This prepares a signup request locally. To get a decision, [connect your site](../README.md#connect) and [check a signup](../README.md#check-a-signup).

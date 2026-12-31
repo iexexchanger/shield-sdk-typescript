@@ -1,3 +1,5 @@
+/// <reference types="node" preserve="true" />
+
 /**
  * The root publishes one factory and a typed error for failed operations.
  * Import the remaining names as types so application code stays independent

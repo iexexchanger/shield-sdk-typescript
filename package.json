@@ -1,8 +1,13 @@
 {
   "name": "@iexexchanger/shield-sdk-typescript",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "type": "module",
-  "license": "UNLICENSED",
+  "license": "MIT",
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  },
+  "types": "./dist/index.d.ts",
   "engines": {
     "node": ">=22"
   },
@@ -21,6 +26,7 @@
     "docs/*.md",
     "examples/*.mjs",
     "examples/README.md",
+    "LICENSE",
     "CHANGELOG.md"
   ],
   "scripts": {
@@ -33,9 +39,11 @@
     "prepare": "npm run build",
     "test:examples": "tsc --noEmit --strict --target ES2022 --module NodeNext --allowJs --checkJs examples/*.mjs"
   },
-  "devDependencies": {
-    "typescript": "5.9.3",
+  "dependencies": {
     "@types/node": "^22.0.0"
+  },
+  "devDependencies": {
+    "typescript": "5.9.3"
   },
   "description": "Connect your site to Shield to detect fake signups, spam orders, and email abuse.",
   "repository": {

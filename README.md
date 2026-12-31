@@ -4,7 +4,13 @@ Shield helps protect your site from fake signups, spam orders, and email abuse.
 
 The SDK lets your server check a request before it creates an account, accepts an order, or sends an email. Shield returns a decision and explains which signals affected it.
 
-[Install the SDK](docs/installation.md) · [Examples](examples/README.md) · [API reference](docs/api.md)
+## Install
+
+```sh
+npm install @iexexchanger/shield-sdk-typescript
+```
+
+[Requirements](docs/installation.md) · [Examples](examples/README.md) · [API reference](docs/api.md)
 
 ## Connect
 
@@ -42,3 +48,7 @@ const canSend = shield.checks.permits(mail);
 In `enforce` mode, proceed only when the check permits it. In `shadow` mode, Shield records its recommendation while your existing rules decide. If the check fails, pause the action and [handle the error](docs/workflows.md#recover-a-failed-request).
 
 [Integration guide](docs/workflows.md) · [Architecture](docs/architecture.md) · [Changelog](CHANGELOG.md)
+
+## License
+
+[MIT](LICENSE) © 2026 iEXExchanger

@@ -20,4 +20,14 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm audit
-      - run: npm pack --pack-destination "$RUNNER_TEMP"
+      - name: Verify the published types and offline example in a clean project
+        run: |
+          consumer=$(mktemp -d "$RUNNER_TEMP/shield.XXXXXXXX")
+          archive=$(npm pack --silent --ignore-scripts --pack-destination "$consumer")
+          sed -n '/^```ts$/,/^```$/p' docs/installation.md | sed '1d;$d' > "$consumer/check.mts"
+          cd "$consumer"
+          npm install --ignore-scripts --no-fund --no-audit "./$archive"
+          cmp "$GITHUB_WORKSPACE/LICENSE" node_modules/@iexexchanger/shield-sdk-typescript/LICENSE
+          printf '%s\n' '{"compilerOptions":{"strict":true,"module":"NodeNext","target":"ES2022","types":[]}}' > tsconfig.json
+          "$GITHUB_WORKSPACE/node_modules/.bin/tsc" -p tsconfig.json
+          node check.mjs
