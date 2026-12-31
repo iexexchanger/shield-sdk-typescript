@@ -1,0 +1,6 @@
+{
+  "node_ref": "mail_worker_1",
+  "version": 9,
+  "enabled": true,
+  "paused_providers": ["google", "proton"]
+}

@@ -1,0 +1,36 @@
+{
+  "valid": [
+    {},
+    {
+      "mail_evidence": [
+        {"category": "route", "status": "missing", "reason": "ROUTE_UNKNOWN", "source": "email_snapshot"},
+        {
+          "category": "delivery", "status": "matched", "reason": "MAIL_COMPLAINT", "source": "delivery_history",
+          "action": "check_consent", "observed_at": "2026-12-15T00:00:00Z", "recheck_at": "2027-01-14T00:00:00Z"
+        }
+      ]
+    },
+    {
+      "rule_trace": {
+        "group": "shadow", "baseline": "allow", "candidate": "review", "determining": "DEFAULT_ALLOW",
+        "entries": [{"signal": "RESERVE_PRESSURE", "status": "shadow"}], "counted": [], "excluded": []
+      }
+    }
+  ],
+  "invalid": [
+    {"mail_evidence": null},
+    {"mail_evidence": [{"category": "route", "status": "passed", "source": "dns", "reason": "CONFIRMED", "email": "forbidden"}]},
+    {"mail_evidence": [{"category": "route", "status": "passed", "source": "dns", "reason": "CONFIRMED", "observed_at": "2026-02-29T00:00:00Z"}]},
+    {"mail_evidence": [{"category": "service", "status": "passed", "source": "dns", "reason": "OK", "action": "send_now"}]},
+    {"mail_evidence": [
+      {"category": "route", "status": "passed", "source": "dns", "reason": "OK"},
+      {"category": "route", "status": "missing", "source": "dns", "reason": "UNKNOWN"}
+    ]},
+    {"mail_evidence": [{"category": "route", "status": "ok", "source": "dns", "reason": "CONFIRMED"}]},
+    {"rule_trace": {"group": "pilot", "baseline": "allow", "candidate": "override", "determining": "DEFAULT_ALLOW",
+      "entries": [], "counted": [], "excluded": []}},
+    {"rule_trace": {"group": "control", "baseline": "allow", "candidate": "block", "determining": "DEFAULT_ALLOW",
+      "entries": [{"signal": "FORBIDDEN", "status": ["yes"]}], "counted": [], "excluded": []}},
+    {"network_evidence": [{"source": "local", "category": "unknown", "status": "missing", "observed_at": "2026-12-20T12:30:00Z", "ip": "192.0.2.1"}]}
+  ]
+}

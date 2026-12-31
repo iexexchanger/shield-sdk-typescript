@@ -1,0 +1,57 @@
+{
+  "sequence": "bbe922e5c998b760616a3d07a04f86ee2a90a3410e1685788565094789e6f50c",
+  "signup": {
+    "action": "auth.register",
+    "attempt_id": "first",
+    "flow_id": "flow",
+    "channel": "web",
+    "email": { "domain": "example.test", "address_ref": "recipient" },
+    "actor": { "type": "guest", "session_ref": "session" },
+    "occurred_at": "2026-12-22T00:00:00Z",
+    "route_code": "registration",
+    "schema_version": 1,
+    "registration": { "entry": "web", "stage": "signup" }
+  },
+  "privilege": {
+    "attempt_id": "second",
+    "actor": { "type": "user", "user_ref": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" },
+    "registration": {
+      "entry": "web",
+      "stage": "privilege",
+      "benefit": "bonus",
+      "origin_attempt_id": "first"
+    }
+  },
+  "invalid": [
+    { "step": "after_review", "approval_id": "approved", "previous_assessment_id": "prior", "transition_ref": "ticket" },
+    { "step": "after_email", "previous_assessment_id": "prior", "email": { "domain": "example.test", "address_ref": "recipient", "verified": true }, "transition_ref": "ticket" },
+    { "actor": { "type": "guest" } },
+    { "email": { "verified": true } },
+    { "attempt_id": "second", "registration": { "entry": "web", "stage": "privilege", "origin_attempt_id": "first", "benefit": "bonus" } },
+    { "attempt_id": "second", "actor": { "type": "user", "user_ref": "short" }, "registration": { "entry": "web", "stage": "privilege", "origin_attempt_id": "first", "benefit": "trial" } },
+    { "action": "email.send", "route_code": "email_verify" },
+    { "schema_version": null },
+    { "route_code": null },
+    { "registration": { "entry": "web", "stage": "signup", "benefit": "bonus" } },
+    { "registration": { "entry": "web", "stage": "signup", "sequence_ref": "not_a_hash" } },
+    { "registration": { "entry": "web", "stage": "signup", "code": "secret" } },
+    { "registration": { "entry": "import", "stage": "signup" } },
+    { "registration": { "entry": "web", "stage": "privilege", "origin_attempt_id": "other" } },
+    { "registration": { "entry": "web", "stage": "privilege", "origin_attempt_id": "first", "benefit": "bonus" } }
+  ],
+  "invalid_created": [
+    { "message_ref": "mail" },
+    { "applied_decision": "allow" },
+    { "account_created": false },
+    { "reserve_held": false },
+    { "order_created": false },
+    { "action": "email.send", "route_code": "email_verify" }
+  ],
+  "events": {
+    "account.activated": "backend",
+    "account.useful": "backend",
+    "privilege.granted": "backend",
+    "account.abuse": "operator",
+    "account.reversed": "operator"
+  }
+}

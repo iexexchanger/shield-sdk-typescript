@@ -1,0 +1,124 @@
+{
+  "routes": {
+    "auth.register": [
+      "registration",
+      "invitation"
+    ],
+    "email.send": [
+      "email_verify",
+      "email_change",
+      "password_reset",
+      "resend",
+      "support",
+      "payment_notice",
+      "security_notice"
+    ],
+    "exchange.create": [
+      "exchange_order",
+      "exchange_quote"
+    ]
+  },
+  "event": {
+    "type": "account.created",
+    "action": "auth.register",
+    "event_id": "signup_confirmed",
+    "occurred_at": "2026-12-20T04:58:09Z",
+    "attempt_id": "attempt",
+    "flow_id": "flow",
+    "assessment_id": "accepted",
+    "policy_version": 1
+  },
+  "summary": {
+    "type": "integration.window",
+    "action": "auth.register",
+    "event_id": "hour_02",
+    "policy_version": 1,
+    "occurred_at": "2026-12-20T04:58:10Z",
+    "window": {
+      "starts_at": "2026-12-20T02:00:00Z",
+      "channel": "web",
+      "attempts": 10,
+      "submitted": 9,
+      "retries": 2,
+      "technical_errors": 1,
+      "applied": 6,
+      "completed": 4
+    }
+  },
+  "invalid": [
+    {
+      "sequence": 0
+    },
+    {
+      "sequence": 2.1
+    },
+    {
+      "sequence": 9007199254740992
+    },
+    {
+      "schema_version": 2
+    },
+    {
+      "schema_version": null
+    },
+    {
+      "sdk_version": "some.key@x"
+    },
+    {
+      "event_source": "payment"
+    },
+    {
+      "event_source": "delivery"
+    },
+    {
+      "stream_ref": "//account/"
+    },
+    {
+      "route_code": "https://customer.tld"
+    },
+    {
+      "route_code": "exchange_order"
+    },
+    {
+      "evidence_ref": "test@example.test"
+    },
+    {
+      "evidence_ref": null
+    }
+  ],
+  "invalidWindow": [
+    {
+      "attempts": 8
+    },
+    {
+      "applied": 10
+    },
+    {
+      "retries": -1
+    },
+    {
+      "channel": "email@example.test"
+    },
+    {
+      "description": "user"
+    },
+    {
+      "starts_at": "2026-12-20T02:01:00Z"
+    },
+    {
+      "starts_at": "2026-12-20T02:00:00.00000001Z"
+    },
+    {
+      "starts_at": "2026-12-20T04:00:00Z"
+    },
+    {
+      "technical_errors": null
+    },
+    {
+      "technical_errors": 10
+    },
+    {
+      "completed": 1.1
+    }
+  ]
+}

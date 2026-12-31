@@ -1,0 +1,45 @@
+{
+  "name": "@iexexchanger/shield-sdk-typescript",
+  "version": "1.0.0",
+  "type": "module",
+  "license": "UNLICENSED",
+  "engines": {
+    "node": ">=22"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "bin": {
+    "shield-check": "./dist/check.js"
+  },
+  "files": [
+    "dist/**/*.js",
+    "dist/**/*.d.ts",
+    "docs/*.md",
+    "examples/*.mjs",
+    "examples/README.md",
+    "CHANGELOG.md"
+  ],
+  "scripts": {
+    "prebuild": "node -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\"",
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test:types": "tsc --noEmit --strict --target ES2022 --module NodeNext --exactOptionalPropertyTypes --noUncheckedIndexedAccess tests/project-domain.ts",
+    "test:unit": "npm test",
+    "test": "npm run build && npm run test:types && npm run test:examples && node --test tests/*.mjs",
+    "prepare": "npm run build",
+    "test:examples": "tsc --noEmit --strict --target ES2022 --module NodeNext --allowJs --checkJs examples/*.mjs"
+  },
+  "devDependencies": {
+    "typescript": "5.9.3",
+    "@types/node": "^22.0.0"
+  },
+  "description": "Connect your site to Shield to detect fake signups, spam orders, and email abuse.",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/iexexchanger/shield-sdk-typescript.git"
+  }
+}

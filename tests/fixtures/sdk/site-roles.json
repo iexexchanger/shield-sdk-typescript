@@ -1,0 +1,20 @@
+{
+  "backend": [
+    "account.created",
+    "account.activated",
+    "account.useful",
+    "privilege.granted",
+    "exchange.created",
+    "exchange.expired",
+    "reserve.held",
+    "reserve.released",
+    "email.sent",
+    "email.verified",
+    "integration.window",
+    "decision.applied",
+    "local.denied"
+  ],
+  "operator": ["account.abuse", "account.reversed", "decision.applied", "local.denied"],
+  "delivery": ["email.delivered", "email.bounced", "email.complaint"],
+  "payment": ["exchange.paid", "exchange.completed", "exchange.cancelled"]
+}

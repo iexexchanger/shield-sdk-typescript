@@ -1,0 +1,10 @@
+{
+  "registration": ["auth.register", "registration"],
+  "exchange_order": ["exchange.create", "exchange_order"],
+  "password_reset": ["email.send", "password_reset"],
+  "resend": ["email.send", "resend"],
+  "email_verify": ["email.send", "email_verify"],
+  "support": ["email.send", "support"],
+  "promo_code": ["exchange.create", "exchange_quote"],
+  "partner_registration": ["auth.register", "invitation"]
+}

@@ -1,0 +1,15 @@
+[
+    [503, "busy", true, "wait", "deny"],
+    [503, "unavailable", true, "wait", "deny"],
+    [503, "commit_unknown", true, "reconcile", "reconcile"],
+    [503, "UNTRUSTED", true, "reconcile", "reconcile"],
+    [503, "busy", false, "deny", "deny"],
+    [409, "policy_changed", false, "refresh", "refresh"],
+    [409, "conflict", false, "deny", "deny"],
+    [429, "capacity_exceeded", true, "wait", "deny"],
+    [429, "rate_limited", true, "wait", "deny"],
+    [429, "quota_exhausted", false, "deny", "deny"],
+    [401, "unavailable", true, "deny", "deny"],
+    [403, "busy", true, "deny", "deny"],
+    [403, "policy_changed", false, "deny", "deny"]
+]

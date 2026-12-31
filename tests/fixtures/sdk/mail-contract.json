@@ -1,0 +1,30 @@
+{
+  "invisible": [
+    "\u034f", "\u115f", "\u1160", "\u17b4", "\u17b5",
+    "\u180b", "\u180c", "\u180d", "\u180f", "\u3164",
+    "\ufe00", "\ufe0f", "\uffa0", "\udb40\udd00", "\udb40\uddef"
+  ],
+  "invalid": [
+    "a\ufffdb@mail.example", "mail@ex\ufffdample.test",
+    "mail@ex\u1806ample.test", "mail@xn--example-sl3b.test",
+    "mail@aℵb.example", "mail@aℶb.example", "mail@aℷb.example",
+    "mail@aℸb.example", "mail@aא.example", "mail@xn--a-0hc.example",
+    "mail@xn--a.example", "mail@xn--a-0hc.xn--4db", "mail@xn--4db.xn--a-0hc",
+    "mail@1م.example", "mail@127.عربي", "mail@a٠.example"
+  ],
+  "smtpUtf8": ["name\u088fname@mail.test", "почта@пример.рф", "zoë@mail.test"],
+  "valid": [
+    ["mail@exӀample.test", "xn--example-ghh.test"],
+    ["mail@exႠample.test", "xn--example-7n8e.test"],
+    ["mail@exẞample.test", "xn--example-1va.test"],
+    ["mail@exℲample.test", "xn--example-v38c.test"],
+    ["mail@exↃample.test", "xn--example-7g9c.test"],
+    ["mail@ex۰ample.test", "xn--example-00k.test"],
+    ["mail@example.0x11", "example.0x11"],
+    ["mail@ℵ.example", "xn--4db.example"],
+    ["mail@عربي.example", "xn--ngbrx4e.example"],
+    ["mail@пример.א", "xn--e1afmkfd.xn--4db"],
+    ["mail@ПРИМЕР.РФ", "xn--e1afmkfd.xn--p1ai"],
+    ["mail@a1.א.example", "a1.xn--4db.example"]
+  ]
+}

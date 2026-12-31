@@ -1,0 +1,44 @@
+{
+  "report": {
+    "action": "auth.register",
+    "step": "initial",
+    "decision": "verify_email",
+    "mode": "enforce",
+    "failure_policy": "defer",
+    "protection": {
+      "level": "strict",
+      "status": "applied",
+      "reason": "AUTOMATED_SERIES",
+      "proposed": "verify_email",
+      "signal_groups": 2,
+      "resource": "registration",
+      "ttl_seconds": 90
+    }
+  },
+  "badReport": [
+    {"failure_policy":"allow"},
+    {"failure_policy":null},
+    {"model_abstention":"pass"},
+    {"model_abstention":null},
+    {"model_abstention":"new_channel","model":{"version":"x","mode":"shadow","applied":false,"probability":0.1}},
+    {"mode":"shadow"},
+    {"step":"after_review"},
+    {"action":"email.send"},
+    {"decision":"allow"},
+    {"intent_group":"secret"},
+    {"protection":null},
+    {"protection":"allow"}
+  ],
+  "badMeasure": [
+    {"level":"observe"},
+    {"ttl_seconds":0},
+    {"ttl_seconds":3601},
+    {"signal_groups":1},
+    {"signal_groups":8},
+    {"resource":"mail"},
+    {"status":"executed"},
+    {"proposed":"block"},
+    {"reason":"arbitrary"},
+    {"email":"private"}
+  ]
+}
