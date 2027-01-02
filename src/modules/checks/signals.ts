@@ -38,6 +38,14 @@ export const reportFields: ReadonlySet<string> = new Set([
   "checks",
   "label",
   "marks",
+  "band_names",
+  "levels",
+  "risk_percent",
+  "risk_level",
+  "risk_band_name",
+  "levels_source",
+  "label_name",
+  "rule_name",
 ]);
 
 export const checkFields: ReadonlySet<string> = new Set([
@@ -55,4 +63,5 @@ export const checkFields: ReadonlySet<string> = new Set([
   "window_seconds",
   "suggested_domain",
   "value",
+  "signal_level",
 ]);

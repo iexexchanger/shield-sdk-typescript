@@ -13,11 +13,17 @@ import { record, validDomain, validText, type JsonObject } from "../../core/vali
 import { ShieldError } from "../../error.js";
 import { checkFields, reportFields, signals } from "./signals.js";
 
-type Source = "system" | "project" | "request";
+type Source = "system" | "project" | "rule" | "admin" | "request";
 export type RiskBand = "R0" | "R1" | "R2" | "R3" | "R4" | "R5" | "R6";
-export type Thresholds = readonly [number, number, number, number, number, number];
+export type Thresholds = readonly [number, number?, number?, number?, number?, number?];
+export interface RiskLevel {
+  readonly name: string;
+  readonly min: number;
+}
 export type RiskSettings = {
   readonly thresholds?: Thresholds;
+  readonly levels?: readonly [RiskLevel, RiskLevel, RiskLevel, RiskLevel?];
+  readonly band_names?: readonly string[];
   readonly weights?: Partial<Record<(typeof signals)[number], number>>;
 };
 export type Email =
@@ -48,6 +54,7 @@ export interface Check {
   readonly id: string;
   readonly status: "passed" | "matched" | "unavailable" | "missing" | "not_applicable";
   readonly weight: number;
+  readonly signal_level?:string;
   readonly weight_source: Source;
   readonly threshold: number;
   readonly value?: number;
@@ -63,12 +70,20 @@ export interface Check {
 export interface Report {
   readonly assessment_id: string;
   readonly evaluated_at: string;
+  readonly label_name?: string;
+  readonly rule_name?: string;
   readonly label?: string;
   readonly marks?: readonly string[];
   readonly language: Language;
   readonly assessment_status: "complete" | "partial" | "not_assessed";
   readonly risk_score: number | null;
   readonly risk_band: RiskBand | null;
+  readonly risk_percent: number | null;
+  readonly risk_level: string | null;
+  readonly risk_band_name: string | null;
+  readonly levels: readonly RiskLevel[];
+  readonly levels_source: Source;
+  readonly band_names: readonly string[];
   readonly confidence: "low" | "medium" | "high";
   readonly scale_version: "bands-1" | "custom-1";
   readonly rules_version: string;
@@ -82,13 +97,42 @@ export interface Report {
 
 const tag = (v: unknown) => typeof v === "string" && /^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,63}$/.test(v);
 const points = integer(0, 100);
-const source = choice("system", "project", "request");
+const source = choice("system", "project", "rule", "admin", "request");
 const texts = (items: unknown): items is string[] =>
   Array.isArray(items) && items.every(validText) && new Set(items).size === items.length;
 const starts = (items: unknown): items is Thresholds =>
   Array.isArray(items) &&
-  items.length === 6 &&
+  items.length >= 1 &&
+  items.length <= 6 &&
   items.every((n, i) => integer(1, 100)(n) && n > (items[i - 1] ?? 0));
+
+const isName = (v: unknown): boolean =>
+  typeof v === "string" && /^[\p{L}\p{N}][\p{L}\p{N} ._-]{0,31}$/u.test(v) && v.trim() === v;
+const names = (value: unknown): value is string[] =>
+  texts(value) &&
+  value.length >= 2 &&
+  value.length <= 7 &&
+  value.every(isName) &&
+  new Set(value.map((v) => v.toLowerCase())).size === value.length;
+
+function levels(value: unknown): value is RiskLevel[] {
+  if (!Array.isArray(value) || value.length < 3 || value.length > 4) return false;
+  let previous = -1;
+  const labels: string[] = [];
+  for (const level of value) {
+    if (
+      !matches(level, { name: validText, min: points }) ||
+      !validText(level.name) ||
+      !points(level.min) ||
+      level.min <= previous ||
+      (previous === -1 && level.min !== 0)
+    )
+      return false;
+    labels.push(level.name);
+    previous = level.min;
+  }
+  return names(labels);
+}
 
 /** Interpret a measured score on the exact scale returned by the server. */
 export function riskBand(
@@ -96,7 +140,7 @@ export function riskBand(
   thresholds: Thresholds = [10, 30, 45, 60, 70, 85],
 ): RiskBand {
   if (!points(score) || !starts(thresholds)) throw new RangeError("invalid_risk_scale");
-  return ("R" + thresholds.filter((n) => n <= score).length) as RiskBand;
+  return ("R" + thresholds.filter((n) => n !== undefined && n <= score).length) as RiskBand;
 }
 
 /** Reject ambiguous inputs before dispatch. The server owns canonical address validation. */
@@ -109,13 +153,20 @@ function validInput(fields: JsonObject): boolean {
       risk_settings: (v) =>
         matches(v, {
           thresholds: starts,
+          levels,
+          band_names: names,
           weights: (w) =>
             record(w) &&
             Object.keys(w).length > 0 &&
             Object.entries(w).every(
               ([key, weight]) => signals.some((name) => name === key) && points(weight),
             ),
-        }) && Object.keys(v).length > 0,
+        }) &&
+        Object.keys(v).length > 0 &&
+        (v.band_names === undefined ||
+          (Array.isArray(v.band_names) &&
+            starts(v.thresholds) &&
+            v.band_names.length === v.thresholds.length + 1)),
       email: (v) =>
         (matches(v, { address: validText }) &&
           typeof v.address === "string" &&
@@ -154,9 +205,25 @@ function validReport(body: JsonObject, sent: JsonObject): boolean {
     !/^as_[0-9a-f]{32}$/.test(body.assessment_id) ||
     !timestamp(body.evaluated_at) ||
     body.label !== input.label ||
+    (("label_name" in body || "rule_name" in body) &&
+      (!input.label || !isName(body.label_name) || !isName(body.rule_name))) ||
     JSON.stringify(body.marks) !== JSON.stringify(input.marks) ||
     !starts(body.thresholds) ||
     !source(body.thresholds_source) ||
+    !levels(body.levels) ||
+    !source(body.levels_source) ||
+    (body.levels_source === "request") !== (settings?.levels !== undefined) ||
+    (settings?.levels &&
+      (settings.levels.length !== body.levels.length ||
+        body.levels.some(
+          (level, i) =>
+            level.min !== settings.levels?.[i]?.min || level.name !== settings.levels?.[i]?.name,
+        ))) ||
+    !names(body.band_names) ||
+    body.band_names.length !== body.thresholds.length + 1 ||
+    (settings?.thresholds &&
+      body.band_names.some((name, i) => name !== (settings.band_names?.[i] ?? "R" + i))) ||
+    body.risk_percent !== body.risk_score ||
     (body.thresholds_source === "request") !== (settings?.thresholds !== undefined) ||
     (settings?.thresholds &&
       JSON.stringify(settings.thresholds) !== JSON.stringify(body.thresholds)) ||
@@ -186,6 +253,8 @@ function validReport(body: JsonObject, sent: JsonObject): boolean {
       !validText(item.reason) ||
       !points(item.points) ||
       !points(item.weight) ||
+      (item.signal_level !== undefined &&
+        (item.status !== "matched" || item.signal_level !== [...body.levels].reverse().find(level=>level.min<=Number(item.weight))?.name)) ||
       !source(item.weight_source) ||
       !integer(1, 1000000)(item.threshold) ||
       (item.window_seconds !== undefined && !integer(1, 86400)(item.window_seconds)) ||
@@ -218,14 +287,21 @@ function validReport(body: JsonObject, sent: JsonObject): boolean {
     return (
       body.assessment_status === "not_assessed" &&
       body.risk_score === null &&
+      body.risk_level === null &&
+      body.risk_band_name === null &&
       body.risk_band === null &&
       body.risk === null
     );
+  const score = body.risk_score;
+  if (!points(score)) return false;
+  const expected = riskBand(score, body.thresholds);
   const parts = body.risk;
   return (
     body.assessment_status === (incomplete ? "partial" : "complete") &&
     points(body.risk_score) &&
-    body.risk_band === riskBand(body.risk_score, body.thresholds) &&
+    body.risk_band === expected &&
+    body.risk_band_name === body.band_names[Number(expected.slice(1))] &&
+    body.risk_level === body.levels.filter(({ min }) => min <= score).at(-1)?.name &&
     record(parts) &&
     Object.keys(parts).length === 4 &&
     points(parts.email) &&

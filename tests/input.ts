@@ -9,8 +9,10 @@ client.checks.screen({
 });
 // @ts-expect-error Business instructions are not input fields.
 client.checks.assess({ action: "signup", ...minimal });
-// @ts-expect-error Six increasing bounds must be supplied together.
+
 client.checks.assess({ ...minimal, risk_settings: { thresholds: [30, 60] } });
+// @ts-expect-error At least one threshold is required.
+client.checks.assess({ ...minimal, risk_settings: { thresholds: [] } });
 // @ts-expect-error The SDK cannot decide whether to proceed.
 (await report).decision;
 client.checks.email({ domain: "example.org" }, "mail", { label: "mail", marks: ["sample"] });

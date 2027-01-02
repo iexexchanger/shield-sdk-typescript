@@ -24,6 +24,8 @@ const custom = await shield.checks.screen({
 console.log(custom);
 ```
 
-The first report inherits the project settings. The second scores 47 points in R5. Labels and marks are optional and have no effect on scoring. Read the full report before applying your own policy.
+The first report inherits the project settings. The second scores 47 points in R5. An optional server-selected `label` can select a named rule in your project. Keys are case-sensitive. Unbound labels use the project defaults. Optional `marks` annotate the report without affecting scoring. Only send per-request settings when the plan allows overrides.
+
+The response includes `risk_percent` (the score on a 0–100 scale), `risk_level` (three or four overall levels), `risk_band`, and `risk_band_name` (two to seven detailed ranges). Missing measurements yield null scores. The percentage is not a probability. A matched rule also returns `label_name` and `rule_name`. Each scale and weight identifies its source, in order of precedence `request`, `rule`, `project`, `admin`, `system`. On a match, `signal_level` classifies the configured weight. A correlated signal may contribute zero points even if it matched. Your backend owns the business decision and payment verification.
 
 [MIT](LICENSE) © 2027 iEXExchanger

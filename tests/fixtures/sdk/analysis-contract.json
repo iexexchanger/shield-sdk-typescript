@@ -69,6 +69,33 @@
         "message": "The project reported signs of automation."
       }
     ],
-    "language": "en"
+    "language": "en",
+    "risk_percent": 7,
+    "risk_level": "low",
+    "risk_band_name": "R6",
+    "levels_source": "system",
+    "levels": [
+      {
+        "name": "low",
+        "min": 0
+      },
+      {
+        "name": "medium",
+        "min": 30
+      },
+      {
+        "name": "high",
+        "min": 70
+      }
+    ],
+    "band_names": [
+      "R0",
+      "R1",
+      "R2",
+      "R3",
+      "R4",
+      "R5",
+      "R6"
+    ]
   }
 }
