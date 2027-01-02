@@ -1,14 +1,14 @@
 import { ShieldError } from "../../error.js";
 import { endpoints } from "../protocol/endpoints.js";
 import { uniqueFields } from "../protocol/json.js";
-import { record, validText } from "../validation/values.js";
+import { record } from "../validation/values.js";
 import type { Request } from "../protocol/operation.js";
 import type { Credentials } from "../configuration/settings.js";
 import type { WireReply } from "./transport.js";
 import { parseRetryAfter, rateLimitDelay, reflectsCredentials, validEnvelope } from "./response.js";
 
 /**
- * Freeze every object and array in a command response before exposing it
+ * Freeze every object and array in a successful response before exposing it
  * to a feature decoder. The transport owns this tree because it was parsed
  * from the received JSON. It cannot contain cycles or references to the
  * application's request, and the envelope check has bounded its depth.
@@ -113,11 +113,9 @@ export function decodeEnvelope(
     throw new ShieldError("invalid_response", 0, false, 0, language);
   }
 
-  if (endpoints[path].family === "command") {
-    if (result.language !== language || !validText(result.message)) {
-      throw new ShieldError("invalid_response", 0, false, 0, language);
-    }
-    freezeReceipt(result);
+  if (result.language !== language) {
+    throw new ShieldError("invalid_response", 0, false, 0, language);
   }
+  freezeReceipt(result);
   return result;
 }

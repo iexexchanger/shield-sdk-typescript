@@ -1,6 +1,6 @@
 import type { Config } from "./options.js";
 import { ShieldError } from "../../error.js";
-import { policyRevision } from "../validation/schema.js";
+
 import { validDomain } from "../validation/values.js";
 
 /**
@@ -17,9 +17,7 @@ export interface Credentials {
  * Resources receive only the policy and localization settings needed to bind an
  * application command to the correct site and validate its eventual decision.
  */
-export type ProjectContext = Readonly<
-  Pick<Config, "domain" | "language"> & Required<Pick<Config, "policyVersion" | "mode">>
->;
+export type ProjectContext = Readonly<Pick<Config, "domain" | "language">>;
 
 /**
  * Each operation has one wall-clock budget covering all attempts and backoff.
@@ -89,10 +87,6 @@ export function resolveConnection(options: Config): ConnectionSettings {
   const apiKey = read("apiKey");
   const baseUrl = read("baseUrl");
   const environment = read("environment");
-  const configuredMode = read("mode");
-  const revision = read("policyVersion");
-  const mode = configuredMode === undefined ? "enforce" : configuredMode;
-  const policyVersion = revision === undefined ? 1 : revision;
   const domain = read("domain");
   const language = read("language");
   const retries = read("maxRetries");
@@ -107,8 +101,6 @@ export function resolveConnection(options: Config): ConnectionSettings {
     (environment !== undefined && environment !== "test" && environment !== "live") ||
     (domain !== undefined && !validDomain(domain)) ||
     (language !== undefined && language !== "en" && language !== "ru") ||
-    (mode !== "shadow" && mode !== "enforce") ||
-    !policyRevision(policyVersion) ||
     !Number.isInteger(maxRetries) ||
     maxRetries < 0 ||
     maxRetries > 2 ||
@@ -121,8 +113,6 @@ export function resolveConnection(options: Config): ConnectionSettings {
   return {
     credentials: Object.freeze({ apiKey, baseUrl, environment: environment ?? "live" }),
     project: Object.freeze({
-      mode,
-      policyVersion,
       ...(domain === undefined ? {} : { domain }),
       ...(language === undefined ? {} : { language }),
     }),

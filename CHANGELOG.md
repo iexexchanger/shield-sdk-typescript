@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.1.0 · Unreleased
+
+- Breaking change from the tagged SDKs. Consumers must choose their own thresholds and actions when switching to this branch.
+- Validate the usage interval and snapshot, including the exact balance when available.
+- Reject inconsistent scores, observation states and unknown report fields.
+- Support Shield contract 1.0 with optional labels, marks and risk settings.
+- Return checks, applied thresholds and individual weights.
+- Replace action-specific commands with independent input analysis.
+
 ## 1.0.3 · 2026-12-31
 
 - Install [`@iexexchanger/shield`](https://www.npmjs.com/package/@iexexchanger/shield) and use the same name in imports. The client API is unchanged.

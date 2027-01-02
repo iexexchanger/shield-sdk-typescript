@@ -1,4 +1,4 @@
-import type { Language, Mode } from "../protocol/context.js";
+import type { Language } from "../protocol/context.js";
 
 /**
  * Connection inputs for a trusted server. Shield.connect reads recognized
@@ -30,20 +30,6 @@ export interface Config {
    * unrecognized value is an integration error.
    */
   environment?: "test" | "live";
-
-  /**
-   * Expected positive policy revision, defaulting to 1. A decision made
-   * under another revision fails validation and cannot be applied to
-   * the submitted attempt.
-   */
-  policyVersion?: number;
-
-  /**
-   * Expected decision mode, defaulting to enforce. A shadow connection
-   * records recommendations while the site's own rules continue to
-   * govern admission.
-   */
-  mode?: Mode;
 
   /**
    * Number of additional attempts sharing the same deadline. The default disables retries

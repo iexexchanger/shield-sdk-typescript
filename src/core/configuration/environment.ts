@@ -15,8 +15,6 @@ export function fromEnvironment(settings: Readonly<Record<string, string | undef
     const read = (name: string) => (Object.hasOwn(settings, name) ? settings[name] : undefined);
     const apiKey = read("SHIELD_API_KEY");
     const baseUrl = read("SHIELD_URL");
-    const revision = read("SHIELD_POLICY_VERSION");
-    const mode = read("SHIELD_MODE");
     const environment = read("SHIELD_ENVIRONMENT");
     const domain = read("SHIELD_DOMAIN");
     const language = read("SHIELD_LANGUAGE");
@@ -24,9 +22,6 @@ export function fromEnvironment(settings: Readonly<Record<string, string | undef
     if (
       typeof apiKey !== "string" ||
       typeof baseUrl !== "string" ||
-      typeof revision !== "string" ||
-      !/^[1-9][0-9]{0,9}$/.test(revision) ||
-      (mode !== "enforce" && mode !== "shadow") ||
       (environment !== undefined && environment !== "live" && environment !== "test") ||
       (language !== undefined && language !== "ru" && language !== "en")
     ) {
@@ -35,8 +30,6 @@ export function fromEnvironment(settings: Readonly<Record<string, string | undef
     return {
       apiKey,
       baseUrl,
-      mode,
-      policyVersion: Number(revision),
       ...(environment === undefined ? {} : { environment }),
       ...(domain === undefined ? {} : { domain }),
       ...(language === undefined ? {} : { language }),

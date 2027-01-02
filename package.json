@@ -1,6 +1,6 @@
 {
   "name": "@iexexchanger/shield",
-  "version": "1.0.3",
+  "version": "1.1.0",
   "type": "module",
   "license": "MIT",
   "publishConfig": {
@@ -33,7 +33,7 @@
     "prebuild": "node -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\"",
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "test:types": "tsc --noEmit --strict --target ES2022 --module NodeNext --exactOptionalPropertyTypes --noUncheckedIndexedAccess tests/project-domain.ts",
+    "test:types": "tsc --noEmit --strict --target ES2022 --module NodeNext --exactOptionalPropertyTypes --noUncheckedIndexedAccess tests/input.ts",
     "test:unit": "npm test",
     "test": "npm run build && npm run test:types && npm run test:examples && node --test tests/*.mjs",
     "prepare": "npm run build",
@@ -45,7 +45,7 @@
   "devDependencies": {
     "typescript": "5.9.3"
   },
-  "description": "Connect your site to Shield to detect fake signups, spam orders, and email abuse.",
+  "description": "Analyze input signals and return a detailed risk report.",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/iexexchanger/shield-sdk-typescript.git"

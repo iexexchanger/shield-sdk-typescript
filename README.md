@@ -1,54 +1,29 @@
-# iEX Shield for TypeScript
+# Shield SDK for TypeScript
 
-Shield helps protect your site from fake signups, spam orders, and email abuse.
+1.1.0 is in development for Shield HTTP contract 1.0. The service validates supplied observations and returns a risk report. Your site owns every business decision.
 
-The SDK lets your server check a request before it creates an account, accepts an order, or sends an email. Shield returns a decision and explains which signals affected it.
+This branch changes the client API. Existing registry releases use a different request and response format. Use a checkout of this branch for the examples below.
 
-## Install
+[Installation](docs/installation.md) · [Architecture](docs/architecture.md) · [API](docs/api.md) · [Using reports](docs/workflows.md)
 
-```sh
-npm install @iexexchanger/shield
-```
+## Analyze an input
 
-[Requirements](docs/installation.md) · [Examples](examples/README.md) · [API reference](docs/api.md)
-
-## Connect
-
-Copy the private URL, API key, policy version, and mode from your Shield dashboard. Keep the key and URL on your server.
+Use your private connection URL including its /s/ path and a server-side test credential. This example requires permission to submit a raw email address. Each call is a separate check.
 
 ```ts
 import { Shield } from "@iexexchanger/shield";
 
-const shield = Shield.connect({
-  apiKey: "YOUR_API_KEY",
-  baseUrl: "https://api.iexexchanger.com/s/YOUR_PRIVATE_ROUTE",
-  policyVersion: 1,
-  mode: "enforce",
+const shield = Shield.connect({ apiKey, baseUrl, environment: "test" });
+const report = await shield.checks.screen({ email: "demo@example.org" });
+const custom = await shield.checks.screen({
+  label: "sample",
+  marks: ["api"],
+  behavior: { automated: true },
+  risk_settings: { thresholds: [5, 15, 25, 35, 45, 55], weights: { automation: 47 } }
 });
+console.log(custom);
 ```
 
-## Check a signup
-
-Use the email address, the visitor's IP address, or both. Read the IP from a trusted server source. Omit any value you don't have.
-
-```ts
-const signup = await shield.checks.screen({ email, ip: visitorIp });
-const canRegister = shield.checks.permits(signup);
-```
-
-## Protect verification emails
-
-Run this check before sending a code to help prevent repeated requests from flooding someone's inbox.
-
-```ts
-const mail = await shield.checks.screen({ action: "email.send", email });
-const canSend = shield.checks.permits(mail);
-```
-
-In `enforce` mode, proceed only when the check permits it. In `shadow` mode, Shield records its recommendation while your existing rules decide. If the check fails, pause the action and [handle the error](docs/workflows.md#recover-a-failed-request).
-
-[Integration guide](docs/workflows.md) · [Architecture](docs/architecture.md) · [Changelog](CHANGELOG.md)
-
-## License
+The first report inherits the project settings. The second scores 47 points in R5. Labels and marks are optional and have no effect on scoring. Read the full report before applying your own policy.
 
 [MIT](LICENSE) © 2027 iEXExchanger

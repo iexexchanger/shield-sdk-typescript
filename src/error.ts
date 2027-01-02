@@ -3,8 +3,7 @@ import type { Language } from "./core/protocol/context.js";
 
 /**
  * A failed SDK operation. Use message as the technical code and userMessage
- * for localized display. A service decision such as block is returned in a
- * Report. When the outcome of a submission is unknown, retain the original
+ * for localized display. When the outcome of a submission is unknown, retain the original
  * request and key until the application has reconciled that attempt.
  */
 export class ShieldError extends Error {
@@ -80,41 +79,16 @@ export class ShieldError extends Error {
     );
   }
 
-  /**
-   * Choose what the handler should do next. A changed policy requires a
-   * refresh. Temporary capacity errors can wait only under a defer policy.
-   * For an uncertain write, reconcile the original attempt before issuing
-   * another business operation. None of these paths grants admission.
-   */
-  recoveryAction(policy?: "defer" | "deny" | null): "refresh" | "wait" | "deny" | "reconcile" {
-    if (this.#priorOutcomeUnknown) {
-      return "reconcile";
-    }
-    if (this.status === 409 && this.#problem === "policy_changed") {
-      return "refresh";
-    }
-    const temporary =
-      (this.status === 503 && (this.#problem === "unavailable" || this.#problem === "busy")) ||
-      (this.status === 429 &&
-        (this.#problem === "capacity_exceeded" || this.#problem === "rate_limited"));
-    if (temporary) {
-      return policy === "defer" && this.retryable ? "wait" : "deny";
-    }
-    if (this.status >= 400 && this.status < 500) {
-      return "deny";
-    }
+  /** Classify delivery only. Unconfirmed writes keep the same request key. */
+  recoveryAction(): "retry" | "failed" | "reconcile" {
+    if (this.#priorOutcomeUnknown) return "reconcile";
+    if (this.status === 503 && (this.#problem === "unavailable" || this.#problem === "busy"))
+      return this.retryable ? "retry" : "failed";
     if (
       this.status >= 500 ||
-      [
-        "transport_failed",
-        "deadline_exceeded",
-        "invalid_response",
-        "invalid_ack",
-        "expired",
-      ].includes(this.message)
-    ) {
+      ["transport_failed", "deadline_exceeded", "invalid_response"].includes(this.message)
+    )
       return "reconcile";
-    }
-    return "deny";
+    return this.retryable ? "retry" : "failed";
   }
 }

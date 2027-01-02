@@ -13,6 +13,8 @@ bun.lockb
 node_modules/
 vendor/
 dist/
+.php-cs-fixer.cache
+.php-cs-fixer.php
 .phpunit.cache/
 phpstan.neon
 phpunit.xml

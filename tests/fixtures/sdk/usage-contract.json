@@ -1,0 +1,38 @@
+{
+  "query": {
+    "from": "2027-01-01T00:00:00Z",
+    "to": "2027-01-02T00:00:00Z"
+  },
+  "snapshot": {
+    "schema_version": "reports-1",
+    "language": "en",
+    "snapshot_id": "c83b29a277e3434389c37c827aa67b9d185a4d5022784ffaa95d98d2c92ce46e",
+    "as_of": "2027-01-02T00:01:00Z",
+    "data_until": "2027-01-02T00:00:00Z",
+    "accuracy": "exact",
+    "units": 0,
+    "receipts": 0,
+    "reported_retries": null,
+    "balance": { "shared": true, "available": null }
+  },
+  "invalid_queries": [
+    { "from": "2027-01-02T00:00:00Z" },
+    { "from": "2027-01-02T04:00:00+04:00" },
+    { "from": "2027-02-30T00:00:00Z" },
+    { "from": "2026-10-01T00:00:00Z" },
+    { "page_size": 1 },
+    { "group_by": ["route"] }
+  ],
+  "invalid_snapshots": [
+    { "units": -1 },
+    { "receipts": "0" },
+    { "units": 9007199254740992 },
+    { "reported_retries": false },
+    { "language": "ru" },
+    { "balance": { "available": -1, "shared": true } },
+    { "accuracy": "estimated" },
+    { "snapshot_id": "" },
+    { "data_until": "2027-01-03T00:00:00Z" },
+    { "schema_version": "other" }
+  ]
+}

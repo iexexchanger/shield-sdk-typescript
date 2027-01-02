@@ -1,5 +1,4 @@
-import { record, knownKey, instant, validDomain, validID, type JsonObject } from "./values.js";
-import { validAction } from "./vocabulary.js";
+import { record, knownKey, instant, type JsonObject } from "./values.js";
 
 /**
  * Each supplied field must pass its declared check. Required fields and
@@ -70,34 +69,3 @@ export function flag(value: unknown): value is boolean {
 export function timestamp(value: unknown): value is string {
   return Number.isFinite(instant(value));
 }
-
-/**
- * The gateway stores policy revisions as positive PostgreSQL integers.
- * Both connection setup and persisted events must use the same range.
- */
-export const policyRevision = integer(1, 2147483647);
-
-/**
- * These fields may accompany individual inspections, business assessments
- * and outcomes. Historical events retain their original policy version.
- */
-export const projectFields = {
-  domain: validDomain,
-  language: choice("en", "ru"),
-  policy_version: policyRevision,
-} satisfies FieldRules;
-
-/**
- * Business requests carry routing context in addition to project fields.
- * The owning action separately verifies that the selected route is allowed.
- */
-export const actionFields = {
-  ...projectFields,
-  action: validAction,
-  attempt_id: validID,
-  flow_id: validID,
-  occurred_at: timestamp,
-  schema_version: integer(1, 1),
-  route_code: validID,
-  sdk_version: validID,
-} satisfies FieldRules;

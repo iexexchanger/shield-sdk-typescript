@@ -1,184 +1,304 @@
-import { ShieldError } from "../../error.js";
+import { isIP } from "node:net";
 import type { Pipeline } from "../../core/http/pipeline.js";
-import type { Assessment, ScreenInput } from "./input.js";
-import type { Inspection, Report } from "./report.js";
-import type { MailInspectionInput } from "../mail/identity.js";
+import type { Language } from "../../core/protocol/context.js";
+import {
+  matches,
+  flag,
+  choice,
+  fingerprint,
+  integer,
+  timestamp,
+} from "../../core/validation/schema.js";
+import { record, validDomain, validText, type JsonObject } from "../../core/validation/values.js";
+import { ShieldError } from "../../error.js";
+import { checkFields, reportFields, signals } from "./signals.js";
 
-import { isReport, isInspection } from "./receipt.js";
-import { integrationSDK, type Language } from "../../core/protocol/context.js";
-import { record, type JsonObject } from "../../core/validation/values.js";
-import { validAssessment, validEmailInspection, validIpInspection } from "./validation.js";
-import { prepareScreen, assembleScreen } from "./screen.js";
-import { permits } from "./decision.js";
-import { riskBand } from "./risk-bands.js";
-
-/**
- * Bind only the language needed to describe a malformed screen request.
- * Neither preparing an attempt nor evaluating a previously received report
- * needs a credential or a live connection.
- */
-export function checkTools(language: Language) {
-  return Object.freeze({
-    /**
-     * Prepare one operation without sending it. Missing attempt, flow and
-     * guest identifiers are generated here. Save the result with its key and
-     * use assess for each delivery attempt. Calling prepareScreen again can
-     * produce a different identity and timestamp.
-     */
-    prepareScreen(input: ScreenInput): Assessment {
-      return prepareScreen(input, language);
-    },
-
-    /**
-     * Check a validated report immediately before committing the action.
-     * A current shadow report leaves local rules in charge. Enforcement
-     * requires allow. An expired report fails in either mode.
-     */
-    permits,
-
-    /**
-     * Convert an integer score from 0 through 100 to its bands-1 label.
-     * Leave the band null for an unassessed result. Fractional and
-     * out-of-range scores raise RangeError.
-     */
-    riskBand,
-  });
+type Source = "system" | "project" | "request";
+export type RiskBand = "R0" | "R1" | "R2" | "R3" | "R4" | "R5" | "R6";
+export type Thresholds = readonly [number, number, number, number, number, number];
+export type RiskSettings = {
+  readonly thresholds?: Thresholds;
+  readonly weights?: Partial<Record<(typeof signals)[number], number>>;
+};
+export type Email =
+  | { address: string }
+  | { domain: string; address_ref?: string; generated_name_signal?: "low" | "high" | "unknown" };
+export type Network = { ip: string } | { ip_ref: string };
+export interface Context {
+  readonly label?: string;
+  readonly marks?: readonly string[];
+  readonly risk_settings?: RiskSettings;
+  readonly behavior?: {
+    automated?: boolean;
+    form_duration_ms?: number;
+    session_age_seconds?: number;
+    previous_attempts?: number;
+  };
+}
+export type Metadata = Pick<Context, "label" | "marks" | "risk_settings">;
+export interface Input extends Context {
+  readonly email?: Email;
+  readonly network?: Network;
+}
+export interface ScreenInput extends Context {
+  readonly email?: string | Email;
+  readonly ip?: string | Network;
+}
+export interface Check {
+  readonly id: string;
+  readonly status: "passed" | "matched" | "unavailable" | "missing" | "not_applicable";
+  readonly weight: number;
+  readonly weight_source: Source;
+  readonly threshold: number;
+  readonly value?: number;
+  readonly points: number;
+  readonly source: string;
+  readonly reason: string;
+  readonly message: string;
+  readonly window_seconds?: number;
+  readonly source_version?: string;
+  readonly source_updated_at?: string;
+  readonly suggested_domain?: string;
+}
+export interface Report {
+  readonly assessment_id: string;
+  readonly evaluated_at: string;
+  readonly label?: string;
+  readonly marks?: readonly string[];
+  readonly language: Language;
+  readonly assessment_status: "complete" | "partial" | "not_assessed";
+  readonly risk_score: number | null;
+  readonly risk_band: RiskBand | null;
+  readonly confidence: "low" | "medium" | "high";
+  readonly scale_version: "bands-1" | "custom-1";
+  readonly rules_version: string;
+  readonly thresholds: Thresholds;
+  readonly thresholds_source: Source;
+  readonly risk: Readonly<Record<"email" | "network" | "history" | "behavior", number>> | null;
+  readonly categories: readonly string[];
+  readonly reasons: readonly string[];
+  readonly checks: readonly Check[];
 }
 
-/**
- * Bind checks to one policy revision and mode. The command builders capture
- * application fields inside the pipeline's input boundary. Receipt validation
- * uses only the serialized snapshot retained by the pipeline.
- */
-export function connectedChecks(session: Pipeline) {
-  const { project, execute } = session;
+const tag = (v: unknown) => typeof v === "string" && /^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,63}$/.test(v);
+const points = integer(0, 100);
+const source = choice("system", "project", "request");
+const texts = (items: unknown): items is string[] =>
+  Array.isArray(items) && items.every(validText) && new Set(items).size === items.length;
+const starts = (items: unknown): items is Thresholds =>
+  Array.isArray(items) &&
+  items.length === 6 &&
+  items.every((n, i) => integer(1, 100)(n) && n > (items[i - 1] ?? 0));
 
-  /**
-   * Submit a prepared command under the caller's operation key. This
-   * closure is shared by direct submissions and the short screen form, so
-   * both routes compare a reply with the same set of transmitted fields.
-   */
-  function assess(input: Assessment, key: string, language?: Language): Promise<Report> {
-    return execute({
-      path: "assess",
+/** Interpret a measured score on the exact scale returned by the server. */
+export function riskBand(
+  score: number,
+  thresholds: Thresholds = [10, 30, 45, 60, 70, 85],
+): RiskBand {
+  if (!points(score) || !starts(thresholds)) throw new RangeError("invalid_risk_scale");
+  return ("R" + thresholds.filter((n) => n <= score).length) as RiskBand;
+}
+
+/** Reject ambiguous inputs before dispatch. The server owns canonical address validation. */
+function validInput(fields: JsonObject): boolean {
+  return (
+    matches(fields, {
+      domain: validDomain,
+      label: tag,
+      marks: (v) => texts(v) && v.length >= 1 && v.length <= 12 && v.every(tag),
+      risk_settings: (v) =>
+        matches(v, {
+          thresholds: starts,
+          weights: (w) =>
+            record(w) &&
+            Object.keys(w).length > 0 &&
+            Object.entries(w).every(
+              ([key, weight]) => signals.some((name) => name === key) && points(weight),
+            ),
+        }) && Object.keys(v).length > 0,
+      email: (v) =>
+        (matches(v, { address: validText }) &&
+          typeof v.address === "string" &&
+          /^[^@\s]+@[^@\s]+$/u.test(v.address)) ||
+        (matches(v, {
+          domain: validDomain,
+          address_ref: fingerprint,
+          generated_name_signal: choice("high", "low", "unknown"),
+        }) &&
+          v.domain !== undefined),
+      network: (v) =>
+        (matches(v, {
+          ip: (value) => typeof value === "string" && !value.includes("%") && isIP(value) > 0,
+        }) &&
+          v.ip !== undefined) ||
+        (matches(v, { ip_ref: fingerprint }) && v.ip_ref !== undefined),
+      behavior: (v) =>
+        matches(v, {
+          automated: flag,
+          form_duration_ms: integer(0, 86400000),
+          session_age_seconds: integer(0, 31536000),
+          previous_attempts: integer(0, 1000000),
+        }) && Object.keys(v).length > 0,
+    }) &&
+    (fields.email !== undefined || fields.network !== undefined || fields.behavior !== undefined)
+  );
+}
+
+/** Check correlation, weights, scale and breakdown before releasing the immutable receipt. */
+function validReport(body: JsonObject, sent: JsonObject): boolean {
+  const input = sent as Input;
+  const settings = input.risk_settings;
+  if (
+    Object.keys(body).some((field) => !reportFields.has(field)) ||
+    typeof body.assessment_id !== "string" ||
+    !/^as_[0-9a-f]{32}$/.test(body.assessment_id) ||
+    !timestamp(body.evaluated_at) ||
+    body.label !== input.label ||
+    JSON.stringify(body.marks) !== JSON.stringify(input.marks) ||
+    !starts(body.thresholds) ||
+    !source(body.thresholds_source) ||
+    (body.thresholds_source === "request") !== (settings?.thresholds !== undefined) ||
+    (settings?.thresholds &&
+      JSON.stringify(settings.thresholds) !== JSON.stringify(body.thresholds)) ||
+    body.scale_version !== (body.thresholds_source === "system" ? "bands-1" : "custom-1") ||
+    !validText(body.rules_version) ||
+    !texts(body.categories) ||
+    !texts(body.reasons) ||
+    !choice("low", "medium", "high")(body.confidence) ||
+    !Array.isArray(body.checks) ||
+    body.checks.length === 0
+  )
+    return false;
+  let measured = false;
+  let incomplete = false;
+  let total = 0;
+  const ids = new Set<string>();
+  const reasons: string[] = [];
+  for (const item of body.checks) {
+    if (
+      !record(item) ||
+      !validText(item.id) ||
+      ids.has(item.id) ||
+      Object.keys(item).some((field) => !checkFields.has(field)) ||
+      !choice("passed", "matched", "unavailable", "missing", "not_applicable")(item.status) ||
+      !validText(item.source) ||
+      !validText(item.message) ||
+      !validText(item.reason) ||
+      !points(item.points) ||
+      !points(item.weight) ||
+      !source(item.weight_source) ||
+      !integer(1, 1000000)(item.threshold) ||
+      (item.window_seconds !== undefined && !integer(1, 86400)(item.window_seconds)) ||
+      (item.source_updated_at !== undefined && !timestamp(item.source_updated_at)) ||
+      (item.source_version !== undefined && !validText(item.source_version)) ||
+      (item.suggested_domain !== undefined && !validText(item.suggested_domain)) ||
+      (item.value !== undefined && !integer(0)(item.value)) ||
+      (item.points !== 0 && item.points !== item.weight) ||
+      (item.status !== "matched" && item.points !== 0)
+    )
+      return false;
+    const observed = item.status === "matched" || item.status === "passed";
+    if (observed !== (item.value !== undefined)) return false;
+    measured ||= observed && (item.source !== "history" || item.value !== 0);
+    incomplete ||= item.status === "missing" || item.status === "unavailable";
+    total += item.points;
+    ids.add(item.id);
+    if (item.status === "matched") reasons.push(item.id);
+    const override: unknown = record(settings?.weights)
+      ? (settings.weights as JsonObject)[item.id.toLowerCase()]
+      : undefined;
+    if (
+      (override !== undefined) !== (item.weight_source === "request") ||
+      (override !== undefined && override !== item.weight)
+    )
+      return false;
+  }
+  if (JSON.stringify(body.reasons) !== JSON.stringify(reasons)) return false;
+  if (!measured)
+    return (
+      body.assessment_status === "not_assessed" &&
+      body.risk_score === null &&
+      body.risk_band === null &&
+      body.risk === null
+    );
+  const parts = body.risk;
+  return (
+    body.assessment_status === (incomplete ? "partial" : "complete") &&
+    points(body.risk_score) &&
+    body.risk_band === riskBand(body.risk_score, body.thresholds) &&
+    record(parts) &&
+    Object.keys(parts).length === 4 &&
+    points(parts.email) &&
+    points(parts.history) &&
+    points(parts.network) &&
+    points(parts.behavior) &&
+    total === parts.email + parts.history + parts.network + parts.behavior &&
+    body.risk_score === Math.min(100, total)
+  );
+}
+
+/** Prepare a single measurement without synthesizing an action, session or workflow. */
+export function connectedChecks(session: Pipeline) {
+  function metadata(value: Metadata): Metadata {
+    if (
+      !record(value) ||
+      Object.keys(value).some((key) => !["label", "marks", "risk_settings"].includes(key))
+    ) {
+      throw new Error("invalid_payload");
+    }
+    return value;
+  }
+
+  function submit(
+    path: "assess" | "email/check" | "ip/check",
+    input: () => Input,
+    key?: string,
+    language?: Language,
+  ) {
+    return session.execute<Report>({
+      path,
       key,
       language,
-
-      /**
-       * Apply the site's policy to the operation only at submission time.
-       * Keep the original SDK marker when replaying a persisted attempt.
-       */
-      payload() {
-        if (!record(input)) {
-          throw new TypeError("invalid_assessment");
-        }
-        const { sdk_version = integrationSDK, ...context } = input;
-        return {
-          sdk_version,
-          ...context,
-          domain: project.domain,
-          language: language ?? project.language,
-          policy_version: project.policyVersion,
-        };
+      payload: () => {
+        const fields = input();
+        if ("domain" in fields) throw new Error("reserved_field");
+        return { ...fields, domain: session.project.domain };
       },
-      validate: validAssessment,
-
-      /**
-       * Check the receipt against the transmitted attempt and expiry.
-       * Never return an apparently valid decision bound to another flow.
-       */
-      decode(reply, sent, selected): Report {
-        if (!isReport(reply, sent, project.mode, project.policyVersion)) {
-          throw new ShieldError("invalid_response", 0, false, 0, selected);
-        }
-        return reply;
+      validate: validInput,
+      decode: (body, sent, locale) => {
+        if (!validReport(body, sent))
+          throw new ShieldError("invalid_response", 0, false, 0, locale);
+        return body as unknown as Report;
       },
     });
   }
-
-  /**
-   * A signal inspection has no decision or business attempt. Both endpoints
-   * use the same policy-bound evidence decoder and independent replay keys.
-   */
-  function inspection(reply: JsonObject, _sent: JsonObject, language: Language): Inspection {
-    if (!isInspection(reply, project.policyVersion)) {
-      throw new ShieldError("invalid_response", 0, false, 0, language);
-    }
-    return reply;
-  }
-
   return Object.freeze({
-    ...checkTools(session.language),
-
-    /**
-     * Submit a durable attempt, including any evidence for a follow-up
-     * step. Reuse the same command and key after an interrupted delivery.
-     * A valid refusal resolves to an immutable Report, including nested
-     * evidence. A mismatched receipt rejects the promise with ShieldError.
-     */
-    assess,
-
-    /**
-     * Assess one email, a server-resolved IP, or both in one request.
-     * The action defaults to auth.register. Select exchange.create to
-     * screen an order with the same signals. The attempt ID becomes the
-     * operation key unless you supply a key explicitly.
-     */
-    async screen(input: ScreenInput, key?: string, language?: Language): Promise<Report> {
-      const prepared = assembleScreen(input, language ?? session.language);
-      return assess(prepared, key === undefined ? prepared.attempt_id : key, language);
-    },
-
-    /**
-     * Inspect an address, its private references or just a domain. The
-     * result describes mailbox evidence and carries a check ID. Use a
-     * business assessment when the application needs an admission decision.
-     */
-    email(email: MailInspectionInput, key: string, language?: Language): Promise<Inspection> {
-      return execute({
-        path: "email/check",
+    assess: (input: Input, key?: string, language?: Language) =>
+      submit("assess", () => input, key, language),
+    screen: (input: ScreenInput, key?: string, language?: Language) =>
+      submit(
+        "assess",
+        () => {
+          const { email, ip, ...rest } = input;
+          if ("network" in rest) throw new Error("invalid_payload");
+          return {
+            ...rest,
+            ...(email === undefined
+              ? {}
+              : { email: typeof email === "string" ? { address: email } : email }),
+            ...(ip === undefined ? {} : { network: typeof ip === "string" ? { ip } : ip }),
+          };
+        },
         key,
         language,
-
-        /**
-         * Keep the recipient domain inside email. The optional outer
-         * domain identifies the site associated with the credential.
-         */
-        payload: () => ({
-          email,
-          domain: project.domain,
-          language: language ?? project.language,
-          policy_version: project.policyVersion,
-        }),
-        validate: validEmailInspection,
-        decode: inspection,
-      });
-    },
-
-    /**
-     * Inspect a single IPv4 or IPv6 literal. Resolve trusted proxy headers
-     * on the application server first. This endpoint returns observations
-     * without creating a business attempt or issuing a decision.
-     */
-    ip(ip: string, key: string, language?: Language): Promise<Inspection> {
-      return execute({
-        path: "ip/check",
+      ),
+    email: (email: Email, key?: string, context: Metadata = {}) =>
+      submit("email/check", () => ({ ...metadata(context), email }), key),
+    ip: (ip: string | Network, key?: string, context: Metadata = {}) =>
+      submit(
+        "ip/check",
+        () => ({ ...metadata(context), network: typeof ip === "string" ? { ip } : ip }),
         key,
-        language,
-
-        /**
-         * A standalone inspection accepts only the observed address.
-         * Prefix references and local provider data belong to assessments.
-         */
-        payload: () => ({
-          network: { ip },
-          domain: project.domain,
-          language: language ?? project.language,
-          policy_version: project.policyVersion,
-        }),
-        validate: validIpInspection,
-        decode: inspection,
-      });
-    },
+      ),
   });
 }

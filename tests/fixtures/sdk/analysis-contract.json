@@ -1,0 +1,74 @@
+{
+  "request": {
+    "label": "sample",
+    "marks": [
+      "api"
+    ],
+    "behavior": {
+      "automated": true
+    },
+    "risk_settings": {
+      "thresholds": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "weights": {
+        "automation": 7
+      }
+    }
+  },
+  "report": {
+    "thresholds": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6
+    ],
+    "thresholds_source": "request",
+    "marks": [
+      "api"
+    ],
+    "assessment_id": "as_88888888888888888888888888888888",
+    "label": "sample",
+    "evaluated_at": "2027-01-01T12:00:00Z",
+    "rules_version": "signals-1",
+    "scale_version": "custom-1",
+    "assessment_status": "complete",
+    "risk_score": 7,
+    "risk_band": "R6",
+    "risk": {
+      "email": 0,
+      "network": 0,
+      "behavior": 7,
+      "history": 0
+    },
+    "confidence": "high",
+    "categories": [
+      "behavior.automation"
+    ],
+    "reasons": [
+      "AUTOMATION"
+    ],
+    "checks": [
+      {
+        "value": 1,
+        "threshold": 1,
+        "weight": 7,
+        "weight_source": "request",
+        "id": "AUTOMATION",
+        "status": "matched",
+        "reason": "AUTOMATION",
+        "source": "project",
+        "points": 7,
+        "message": "The project reported signs of automation."
+      }
+    ],
+    "language": "en"
+  }
+}

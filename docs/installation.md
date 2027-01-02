@@ -1,18 +1,16 @@
-# Install iEX Shield
+# Development installation
 
-Use Node.js 22 or later. The SDK is an ES module for server applications. Run this command in your application directory to install the SDK from [npm](https://www.npmjs.com/package/@iexexchanger/shield).
+Use Node.js 22 or later and run `npm install` followed by `npm run build` in the SDK directory. Run `npm test` to verify it locally.
 
-```sh
-npm install @iexexchanger/shield
-```
+## Offline check
 
-Check the installed version with `npm ls @iexexchanger/shield`. You can run the following example without a Shield account or a network connection.
+This example uses a synthetic secret. It makes no network request.
 
 ```ts
 import { Shield } from "@iexexchanger/shield";
 
-const attempt = Shield.local().checks.prepareScreen({ email: "alex@example.com" });
-console.log(attempt.attempt_id);
+const features = Shield.local().mail.features("demo@example.org", "a".repeat(48));
+console.log(features.domain);
 ```
 
-This prepares a signup request locally. To get a decision, [connect your site](../README.md#connect) and [check a signup](../README.md#check-a-signup).
+For a connected client set SHIELD_URL and SHIELD_API_KEY on your server. Set SHIELD_ENVIRONMENT to test or live, and optionally SHIELD_DOMAIN and SHIELD_LANGUAGE. Keep keys and private routes out of logs and browser bundles.

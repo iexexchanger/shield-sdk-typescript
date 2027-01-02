@@ -70,7 +70,7 @@ export type NetworkCategory = Exclude<Network["category"], undefined | "unknown"
  * Synchronous directory lookup for a resolved public IP. Return null for
  * an absent prefix or an expired marker when the snapshot has lapsed.
  * A measured category needs a directory version and observed_at in Unix
- * seconds so the registration adapter can enforce freshness.
+ * seconds so the client can verify freshness.
  */
 export type LocalNetworkReader = (
   ip: string,

@@ -11,7 +11,7 @@ const responseLimit = 1024 * 1024;
  */
 export function validEnvelope(response: Response, raw: string): boolean {
   const version = response.headers.get("X-Shield-Contract");
-  if (version !== "2.0") {
+  if (version !== "1.0") {
     return false;
   }
   const type = response.headers.get("Content-Type");

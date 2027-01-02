@@ -1,0 +1,137 @@
+import test from "node:test";
+import { readFileSync } from "node:fs";
+import assert from "node:assert/strict";
+import { Shield, riskBand } from "../dist/index.js";
+const fixture = JSON.parse(
+  readFileSync(new URL("./fixtures/sdk/analysis-contract.json", import.meta.url), "utf8"),
+);
+const shield = Shield.connect({
+  baseUrl: "https://shield.example/s/" + "f".repeat(64),
+  apiKey: "x".repeat(40),
+  environment: "test",
+});
+test("request metadata and actual risk scale", async (t) => {
+  const send = t.mock.method(globalThis, "fetch", async (_, init) => {
+    assert.deepEqual(JSON.parse(init.body), fixture.request);
+    return new Response(JSON.stringify(fixture.report), {
+      headers: { "X-Shield-Contract": "1.0", "Content-Type": "application/json" },
+    });
+  });
+  const result = await shield.checks.assess(fixture.request);
+  assert.deepEqual(result, fixture.report);
+  assert.ok(Object.isFrozen(result.checks[0]));
+  assert.equal(send.mock.callCount(), 1);
+  for (let i = 0; i <= 100; i++)
+    assert.equal(riskBand(i, fixture.report.thresholds), "R" + Math.min(i, 6));
+});
+test("invalid requests cannot reach the transport", async (t) => {
+  const send = t.mock.method(globalThis, "fetch", () => {
+    throw Error();
+  });
+  for (const input of [
+    {},
+    { label: "x" },
+    { ...fixture.request, action: "signup" },
+    { ...fixture.request, marks: ["x", "x"] },
+    { ...fixture.request, risk_settings: { weights: { x: 0 } } },
+    { ...fixture.request, risk_settings: { thresholds: [1, 1, 2, 3, 4, 5] } },
+  ]) {
+    await assert.rejects(shield.checks.assess(input), { message: "invalid_payload" });
+  }
+  assert.equal(send.mock.callCount(), 0);
+});
+test("inconsistent reports and incompatible versions are rejected", async (t) => {
+  let payload, contract;
+  t.mock.method(
+    globalThis,
+    "fetch",
+    async () =>
+      new Response(JSON.stringify(payload), {
+        headers: { "X-Shield-Contract": contract, "Content-Type": "application/json" },
+      }),
+  );
+  for (const change of [
+    { label: "mismatch" },
+    { risk_band: "R0" },
+    { decision: "allow" },
+    { applied_decision: "allow" },
+    { checks: [{ ...fixture.report.checks[0], action: "send" }] },
+    { thresholds_source: "system" },
+    { reasons: [] },
+    { risk_score: 8 },
+    { risk_score: 9, risk: { ...fixture.report.risk, behavior: 9 } },
+    { assessment_status: "not_assessed", risk_score: null, risk: null, risk_band: null },
+    { assessment_status: "partial" },
+    { marks: [] },
+    {},
+  ]) {
+    payload = { ...fixture.report, ...change };
+    contract = Object.keys(change).length ? "1.0" : "9.9";
+    await assert.rejects(shield.checks.assess(fixture.request), { message: "invalid_response" });
+  }
+});
+test("local mail features exclude original address", () => {
+  const features = Shield.local().mail.features("demo@example.org", "s".repeat(48));
+  assert.equal(features.domain, "example.org");
+  assert.equal(JSON.stringify(features).includes("demo@"), false);
+});
+
+const usage = JSON.parse(
+  readFileSync(new URL("./fixtures/sdk/usage-contract.json", import.meta.url), "utf8"),
+);
+test("usage refuses invalid dates and extra fields before dispatch", async (t) => {
+  const send = t.mock.method(globalThis, "fetch", () => {
+    throw Error();
+  });
+  for (const change of usage.invalid_queries) {
+    await assert.rejects(shield.reports.usage({ ...usage.query, ...change }), {
+      message: "invalid_payload",
+    });
+  }
+  assert.equal(send.mock.callCount(), 0);
+});
+test("usage validates the snapshot even for HTTP 200", async (t) => {
+  let body = usage.snapshot;
+  t.mock.method(
+    globalThis,
+    "fetch",
+    async () =>
+      new Response(JSON.stringify(body), {
+        headers: { "X-Shield-Contract": "1.0", "Content-Type": "application/json" },
+      }),
+  );
+  const result = await shield.reports.usage(usage.query);
+  assert.deepEqual(result, usage.snapshot);
+  for (const change of usage.invalid_snapshots) {
+    body = { ...usage.snapshot, ...change };
+    await assert.rejects(shield.reports.usage(usage.query), { message: "invalid_response" });
+  }
+  assert.ok(Object.isFrozen(result.balance));
+});
+
+test("a transient error reuses the captured request, including its key and risk settings", async (t) => {
+  const input = structuredClone(fixture.request);
+  const client = Shield.connect({
+    baseUrl: "https://shield.example/s/" + "f".repeat(64),
+    apiKey: "x".repeat(40),
+    environment: "test",
+    maxRetries: 1,
+  });
+  const requests = [];
+  t.mock.method(globalThis, "fetch", async (_, init) => {
+    requests.push({ key: new Headers(init.headers).get("Idempotency-Key"), body: init.body });
+    if (requests.length === 1) {
+      input.risk_settings.weights.automation = 100;
+      return new Response('{"retryable":true}', { status: 503 });
+    }
+    return new Response(JSON.stringify(fixture.report), {
+      headers: { "X-Shield-Contract": "1.0", "Content-Type": "application/json" },
+    });
+  });
+  const report = await client.checks.assess(input, "same-request");
+  assert.equal(report.risk_score, 7);
+  assert.equal(requests.length, 2);
+  assert.equal(requests[0].key, "same-request");
+  assert.deepEqual(requests[0], requests[1]);
+  assert.deepEqual(JSON.parse(requests[1].body), fixture.request);
+});
