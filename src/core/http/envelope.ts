@@ -108,7 +108,7 @@ export function decodeEnvelope(
         : status >= 500 && result.retryable !== false;
     throw new ShieldError("request_failed", status, retryable, delay ?? 0, language, code);
   }
-  const route = credentials.baseUrl.split("/s/")[1];
+  const route = credentials.baseUrl.split("/shield/s/")[1];
   if (reflectsCredentials(result, credentials.apiKey, route)) {
     throw new ShieldError("invalid_response", 0, false, 0, language);
   }

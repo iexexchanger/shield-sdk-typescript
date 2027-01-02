@@ -6,9 +6,16 @@ const fixture = JSON.parse(
   readFileSync(new URL("./fixtures/sdk/analysis-contract.json", import.meta.url), "utf8"),
 );
 const shield = Shield.connect({
-  baseUrl: "https://shield.example/s/" + "f".repeat(64),
+  baseUrl: "https://shield.example/shield/s/" + "f".repeat(64),
   apiKey: "x".repeat(40),
   environment: "test",
+});
+test("only accepts the Shield service on a shared host", () => {
+  for (const prefix of ["/s/", "/rates/s/", "/shield/../shield/s/"]) {
+    assert.throws(() =>
+      Shield.connect({ baseUrl: "https://api.example" + prefix + "f".repeat(64), apiKey: "x".repeat(40) }),
+    );
+  }
 });
 test("request metadata and actual risk scale", async (t) => {
   const send = t.mock.method(globalThis, "fetch", async (_, init) => {
@@ -18,6 +25,7 @@ test("request metadata and actual risk scale", async (t) => {
     });
   });
   const result = await shield.checks.assess(fixture.request);
+  assert.equal(send.mock.calls[0].arguments[0], "https://shield.example/shield/s/" + "f".repeat(64) + "/v1/assess");
   assert.deepEqual(result, fixture.report);
   assert.ok(Object.isFrozen(result.checks[0]));
   assert.equal(send.mock.callCount(), 1);
@@ -167,7 +175,7 @@ test("usage validates the snapshot even for HTTP 200", async (t) => {
 test("a transient error reuses the captured request, including its key and risk settings", async (t) => {
   const input = structuredClone(fixture.request);
   const client = Shield.connect({
-    baseUrl: "https://shield.example/s/" + "f".repeat(64),
+    baseUrl: "https://shield.example/shield/s/" + "f".repeat(64),
     apiKey: "x".repeat(40),
     environment: "test",
     maxRetries: 1,

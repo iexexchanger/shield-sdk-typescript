@@ -8,7 +8,7 @@ This branch changes the client API. Existing registry releases use a different r
 
 ## Analyze an input
 
-Use your private connection URL including its /s/ path and a server-side test credential. This example requires permission to submit a raw email address. Each call is a separate check.
+Use your private connection URL including its /shield/s/ path and a server-side test credential. This example requires permission to submit a raw email address. Each call is a separate check.
 
 ```ts
 import { Shield } from "@iexexchanger/shield";
