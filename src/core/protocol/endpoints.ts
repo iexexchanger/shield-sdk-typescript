@@ -7,6 +7,8 @@ export const endpoints = Object.freeze({
   "email/check": { status: 200, family: "command" },
   "ip/check": { status: 200, family: "command" },
   "reports/usage": { status: 200, family: "report" },
+  "assess/batch": { status: 200, family: "command" },
+  "assess/async": { status: 202, family: "command" },
 } as const);
 
 /**

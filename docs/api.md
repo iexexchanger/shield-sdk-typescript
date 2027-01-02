@@ -13,6 +13,8 @@ Each check returns a risk report. The site decides how to use the findings.
 | `await shield.checks.assess(form, key)` | `/v1/assess` | 200 | `assess` |
 | `await shield.checks.email(emailFeatures, key)` | `/v1/email/check` | 200 | `email` |
 | `await shield.checks.ip(ip, key)` | `/v1/ip/check` | 200 | `ip` |
+| `await shield.checks.batch(items, key)` | `/v1/assess/batch` | 200 | `assess` |
+| `await shield.checks.submitBatch(items, key)` | `/v1/assess/async` | 202 | `assess` |
 
 ## Reports
 

@@ -33,11 +33,11 @@
     "prebuild": "node -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\"",
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "test:types": "tsc --noEmit --strict --target ES2022 --module NodeNext --exactOptionalPropertyTypes --noUncheckedIndexedAccess tests/input.ts",
+    "test:types": "tsc --noEmit --strict --types node --target ES2022 --module NodeNext --exactOptionalPropertyTypes --noUncheckedIndexedAccess tests/input.ts",
     "test:unit": "npm test",
     "test": "npm run build && npm run test:types && npm run test:examples && node --test tests/*.mjs",
     "prepare": "npm run build",
-    "test:examples": "tsc --noEmit --strict --target ES2022 --module NodeNext --allowJs --checkJs examples/*.mjs"
+    "test:examples": "tsc --noEmit --strict --types node --target ES2022 --module NodeNext --allowJs --checkJs examples/*.mjs"
   },
   "dependencies": {
     "@types/node": "^22.0.0"

@@ -46,7 +46,9 @@ function validEndpoint(value: unknown): value is string {
   if (typeof value !== "string") {
     return false;
   }
-  const address = /^https:\/\/([a-zA-Z0-9.-]+)(?::[0-9]{1,5})?\/shield\/s\/[0-9a-f]{64}$/.exec(value);
+  const address = /^https:\/\/([a-zA-Z0-9.-]+)(?::[0-9]{1,5})?\/shield\/s\/[0-9a-f]{64}$/.exec(
+    value,
+  );
   const host = address?.[1]?.toLowerCase();
   if (!host || !URL.canParse(value)) {
     return false;

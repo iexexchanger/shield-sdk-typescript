@@ -1,5 +1,6 @@
 import { isIP } from "node:net";
 import type { Pipeline } from "../../core/http/pipeline.js";
+import { captureInput, encodeDocument } from "../../core/protocol/input.js";
 import type { Language } from "../../core/protocol/context.js";
 import {
   matches,
@@ -9,13 +10,25 @@ import {
   integer,
   timestamp,
 } from "../../core/validation/schema.js";
-import { record, validDomain, validText, type JsonObject } from "../../core/validation/values.js";
+import {
+  record,
+  validDomain,
+  validText,
+  type JsonObject,
+} from "../../core/validation/values.js";
 import { ShieldError } from "../../error.js";
 import { checkFields, reportFields, signals } from "./signals.js";
 
 type Source = "system" | "project" | "rule" | "admin" | "request";
 export type RiskBand = "R0" | "R1" | "R2" | "R3" | "R4" | "R5" | "R6";
-export type Thresholds = readonly [number, number?, number?, number?, number?, number?];
+export type Thresholds = readonly [
+  number,
+  number?,
+  number?,
+  number?,
+  number?,
+  number?,
+];
 const levelTypes = ["low", "medium", "high", "critical"] as const;
 export type RiskLevelType = (typeof levelTypes)[number];
 export interface RiskLevel<T extends RiskLevelType = RiskLevelType> {
@@ -35,7 +48,11 @@ export type RiskSettings = {
 };
 export type Email =
   | { address: string }
-  | { domain: string; address_ref?: string; generated_name_signal?: "low" | "high" | "unknown" };
+  | {
+      domain: string;
+      address_ref?: string;
+      generated_name_signal?: "low" | "high" | "unknown";
+    };
 export type Network = { ip: string } | { ip_ref: string };
 export interface Context {
   readonly label?: string;
@@ -59,7 +76,8 @@ export interface ScreenInput extends Context {
 }
 export interface Check {
   readonly id: string;
-  readonly status: "passed" | "matched" | "unavailable" | "missing" | "not_applicable";
+  readonly status:
+    "passed" | "matched" | "unavailable" | "missing" | "not_applicable";
   readonly weight: number;
   readonly signal_level?: RiskLevelType;
   readonly weight_source: Source;
@@ -102,17 +120,22 @@ export interface Report {
   readonly rules_version: string;
   readonly thresholds: Thresholds;
   readonly thresholds_source: Source;
-  readonly risk: Readonly<Record<"email" | "network" | "history" | "behavior", number>> | null;
+  readonly risk: Readonly<
+    Record<"email" | "network" | "history" | "behavior", number>
+  > | null;
   readonly categories: readonly string[];
   readonly reasons: readonly string[];
   readonly checks: readonly Check[];
 }
 
-const tag = (v: unknown) => typeof v === "string" && /^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,63}$/.test(v);
+const tag = (v: unknown) =>
+  typeof v === "string" && /^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,63}$/.test(v);
 const points = integer(0, 100);
 const source = choice("system", "project", "rule", "admin", "request");
 const texts = (items: unknown): items is string[] =>
-  Array.isArray(items) && items.every(validText) && new Set(items).size === items.length;
+  Array.isArray(items) &&
+  items.every(validText) &&
+  new Set(items).size === items.length;
 const starts = (items: unknown): items is Thresholds =>
   Array.isArray(items) &&
   items.length >= 1 &&
@@ -120,7 +143,9 @@ const starts = (items: unknown): items is Thresholds =>
   items.every((n, i) => integer(1, 100)(n) && n > (items[i - 1] ?? 0));
 
 const isName = (v: unknown): boolean =>
-  typeof v === "string" && /^[\p{L}\p{N}][\p{L}\p{N} ._-]{0,31}$/u.test(v) && v.trim() === v;
+  typeof v === "string" &&
+  /^[\p{L}\p{N}][\p{L}\p{N} ._-]{0,31}$/u.test(v) &&
+  v.trim() === v;
 const names = (value: unknown): value is string[] =>
   texts(value) &&
   value.length >= 2 &&
@@ -129,7 +154,10 @@ const names = (value: unknown): value is string[] =>
   new Set(value.map((v) => v.toLowerCase())).size === value.length;
 
 /** Lower bounds are inclusive for both a matched signal and the final score. */
-function levelName(scale: readonly RiskLevel[], score: number): RiskLevelType | undefined {
+function levelName(
+  scale: readonly RiskLevel[],
+  score: number,
+): RiskLevelType | undefined {
   for (let index = scale.length - 1; index >= 0; index--) {
     const level = scale[index];
     if (level && score >= level.min) return level.name;
@@ -138,7 +166,8 @@ function levelName(scale: readonly RiskLevel[], score: number): RiskLevelType | 
 }
 
 function levels(value: unknown): value is RiskLevel[] {
-  if (!Array.isArray(value) || value.length < 3 || value.length > 4) return false;
+  if (!Array.isArray(value) || value.length < 3 || value.length > 4)
+    return false;
   let previous = -1;
   for (const [index, level] of value.entries()) {
     if (
@@ -159,8 +188,10 @@ export function riskBand(
   score: number,
   thresholds: Thresholds = [10, 30, 45, 60, 70, 85],
 ): RiskBand {
-  if (!points(score) || !starts(thresholds)) throw new RangeError("invalid_risk_scale");
-  return ("R" + thresholds.filter((n) => n !== undefined && n <= score).length) as RiskBand;
+  if (!points(score) || !starts(thresholds))
+    throw new RangeError("invalid_risk_scale");
+  return ("R" +
+    thresholds.filter((n) => n !== undefined && n <= score).length) as RiskBand;
 }
 
 /** Reject ambiguous inputs before dispatch. The server owns canonical address validation. */
@@ -179,7 +210,8 @@ function validInput(fields: JsonObject): boolean {
             record(w) &&
             Object.keys(w).length > 0 &&
             Object.entries(w).every(
-              ([key, weight]) => signals.some((name) => name === key) && points(weight),
+              ([key, weight]) =>
+                signals.some((name) => name === key) && points(weight),
             ),
         }) &&
         Object.keys(v).length > 0 &&
@@ -199,7 +231,10 @@ function validInput(fields: JsonObject): boolean {
           v.domain !== undefined),
       network: (v) =>
         (matches(v, {
-          ip: (value) => typeof value === "string" && !value.includes("%") && isIP(value) > 0,
+          ip: (value) =>
+            typeof value === "string" &&
+            !value.includes("%") &&
+            isIP(value) > 0,
         }) &&
           v.ip !== undefined) ||
         (matches(v, { ip_ref: fingerprint }) && v.ip_ref !== undefined),
@@ -211,7 +246,9 @@ function validInput(fields: JsonObject): boolean {
           previous_attempts: integer(0, 1000000),
         }) && Object.keys(v).length > 0,
     }) &&
-    (fields.email !== undefined || fields.network !== undefined || fields.behavior !== undefined)
+    (fields.email !== undefined ||
+      fields.network !== undefined ||
+      fields.behavior !== undefined)
   );
 }
 
@@ -229,9 +266,11 @@ function validReport(body: JsonObject, sent: JsonObject): boolean {
       (policy.source === "rule" && !body.rule_name) ||
       !choice("allow", "deny", "none")(policy.match) ||
       typeof policy.domain_allowed !== "boolean" ||
-      (policy.match !== "none" && policy.domain_allowed !== (policy.match === "allow")) ||
+      (policy.match !== "none" &&
+        policy.domain_allowed !== (policy.match === "allow")) ||
       (policy.level_allowed !== null &&
-        (typeof policy.level_allowed !== "boolean" || body.risk_level === null)))
+        (typeof policy.level_allowed !== "boolean" ||
+          body.risk_level === null)))
   )
     return false;
   if (
@@ -252,17 +291,23 @@ function validReport(body: JsonObject, sent: JsonObject): boolean {
       (settings.levels.length !== body.levels.length ||
         body.levels.some(
           (level, i) =>
-            level.min !== settings.levels?.[i]?.min || level.name !== settings.levels?.[i]?.name,
+            level.min !== settings.levels?.[i]?.min ||
+            level.name !== settings.levels?.[i]?.name,
         ))) ||
     !names(body.band_names) ||
     body.band_names.length !== body.thresholds.length + 1 ||
     (settings?.thresholds &&
-      body.band_names.some((name, i) => name !== (settings.band_names?.[i] ?? "R" + i))) ||
+      body.band_names.some(
+        (name, i) => name !== (settings.band_names?.[i] ?? "R" + i),
+      )) ||
     body.risk_percent !== body.risk_score ||
-    (body.thresholds_source === "request") !== (settings?.thresholds !== undefined) ||
+    (body.thresholds_source === "request") !==
+      (settings?.thresholds !== undefined) ||
     (settings?.thresholds &&
-      JSON.stringify(settings.thresholds) !== JSON.stringify(body.thresholds)) ||
-    body.scale_version !== (body.thresholds_source === "system" ? "bands-1" : "custom-1") ||
+      JSON.stringify(settings.thresholds) !==
+        JSON.stringify(body.thresholds)) ||
+    body.scale_version !==
+      (body.thresholds_source === "system" ? "bands-1" : "custom-1") ||
     !validText(body.rules_version) ||
     !texts(body.categories) ||
     !texts(body.reasons) ||
@@ -282,20 +327,30 @@ function validReport(body: JsonObject, sent: JsonObject): boolean {
       !validText(item.id) ||
       ids.has(item.id) ||
       Object.keys(item).some((field) => !checkFields.has(field)) ||
-      !choice("passed", "matched", "unavailable", "missing", "not_applicable")(item.status) ||
+      !choice(
+        "passed",
+        "matched",
+        "unavailable",
+        "missing",
+        "not_applicable",
+      )(item.status) ||
       !validText(item.source) ||
       !validText(item.message) ||
       !validText(item.reason) ||
       !points(item.points) ||
       !points(item.weight) ||
       (item.signal_level !== undefined &&
-        (item.status !== "matched" || item.signal_level !== levelName(body.levels, item.weight))) ||
+        (item.status !== "matched" ||
+          item.signal_level !== levelName(body.levels, item.weight))) ||
       !source(item.weight_source) ||
       !integer(1, 1000000)(item.threshold) ||
-      (item.window_seconds !== undefined && !integer(1, 86400)(item.window_seconds)) ||
-      (item.source_updated_at !== undefined && !timestamp(item.source_updated_at)) ||
+      (item.window_seconds !== undefined &&
+        !integer(1, 86400)(item.window_seconds)) ||
+      (item.source_updated_at !== undefined &&
+        !timestamp(item.source_updated_at)) ||
       (item.source_version !== undefined && !validText(item.source_version)) ||
-      (item.suggested_domain !== undefined && !validText(item.suggested_domain)) ||
+      (item.suggested_domain !== undefined &&
+        !validText(item.suggested_domain)) ||
       (item.value !== undefined && !integer(0)(item.value)) ||
       (item.points !== 0 && item.points !== item.weight) ||
       (item.status !== "matched" && item.points !== 0)
@@ -353,7 +408,9 @@ export function connectedChecks(session: Pipeline) {
   function metadata(value: Metadata): Metadata {
     if (
       !record(value) ||
-      Object.keys(value).some((key) => !["label", "marks", "risk_settings"].includes(key))
+      Object.keys(value).some(
+        (key) => !["label", "marks", "risk_settings"].includes(key),
+      )
     ) {
       throw new Error("invalid_payload");
     }
@@ -372,7 +429,8 @@ export function connectedChecks(session: Pipeline) {
       language,
       payload: () => {
         const fields = input();
-        if ("domain" in fields) throw new Error("reserved_field");
+        if ("domain" in fields || "toJSON" in fields)
+          throw new Error("reserved_field");
         return { ...fields, domain: session.project.domain };
       },
       validate: validInput,
@@ -383,7 +441,109 @@ export function connectedChecks(session: Pipeline) {
       },
     });
   }
+  /** Validate every row before dispatch. The domain is set by the connection. */
+  function packet(items: readonly Input[], key: string, language?: Language) {
+    return {
+      key,
+      language,
+      payload: () => {
+        if (!Array.isArray(items) || items.length < 1 || items.length > 32)
+          throw new Error("invalid_payload");
+        const rows = [];
+        for (let index = 0; index < items.length; index++) {
+          const item: unknown = items[index];
+          if (!record(item) || "domain" in item || "toJSON" in item)
+            throw new Error("invalid_payload");
+          rows.push({ ...item, domain: session.project.domain });
+        }
+        return { items: rows };
+      },
+      validate: (fields: JsonObject) =>
+        typeof key === "string" &&
+        key.length > 0 &&
+        Array.isArray(fields.items) &&
+        fields.items.length > 0 &&
+        fields.items.length <= 32 &&
+        fields.items.every((row) => record(row) && validInput(row)),
+    };
+  }
+
+  /** Read only the current batch and snapshot each row before advancing the source. */
+  async function* batches(
+    source: Iterable<Input> | AsyncIterable<Input>,
+    importId: string,
+    size = 8,
+  ): AsyncGenerator<{ key: string; items: readonly Input[] }, void> {
+    if (
+      !integer(1, 32)(size) ||
+      typeof importId !== "string" ||
+      !/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,51}$/.test(importId)
+    ) {
+      throw new ShieldError("invalid_payload", 0, false, 0, session.language);
+    }
+    const prefix = "stream_" + importId + "_";
+    let index = 0;
+    let items: Input[] = [];
+    for await (const row of source) {
+      items.push(
+        captureInput(session.language, () => {
+          if (!record(row) || "domain" in row || "toJSON" in row)
+            throw new Error("reserved_field");
+          return encodeDocument(row, validInput).fields;
+        }),
+      );
+      if (items.length === size) {
+        yield { key: prefix + index++, items };
+        items = [];
+      }
+    }
+    if (items.length) yield { key: prefix + index, items };
+  }
+
   return Object.freeze({
+    batches,
+    batch: (items: readonly Input[], key: string, language?: Language) =>
+      session.execute<Report[]>({
+        ...packet(items, key, language),
+        path: "assess/batch",
+        decode: (body, sent, locale) => {
+          const reports = body.reports;
+          const rows = sent.items;
+          if (
+            !Array.isArray(rows) ||
+            !Array.isArray(reports) ||
+            reports.length !== rows.length ||
+            Object.keys(body).length !== 2 ||
+            !reports.every(
+              (report, i) =>
+                record(report) &&
+                record(rows[i]) &&
+                report.language === locale &&
+                validReport(report, rows[i]),
+            ) ||
+            new Set(reports.map((report) => report.assessment_id)).size !==
+              rows.length
+          )
+            throw new ShieldError("invalid_response", 0, false, 0, locale);
+          return reports as Report[];
+        },
+      }),
+    submitBatch: (items: readonly Input[], key: string, language?: Language) =>
+      session.execute<{ job_id: string; count: number }>({
+        ...packet(items, key, language),
+        path: "assess/async",
+        decode: (body, sent, locale) => {
+          if (
+            !Array.isArray(sent.items) ||
+            body.count !== sent.items.length ||
+            typeof body.job_id !== "string" ||
+            !/^job_[0-9a-f]{32}$/.test(body.job_id) ||
+            Object.keys(body).length !== 3
+          )
+            throw new ShieldError("invalid_response", 0, false, 0, locale);
+          return { job_id: body.job_id, count: sent.items.length };
+        },
+      }),
     assess: (input: Input, key?: string, language?: Language) =>
       submit("assess", () => input, key, language),
     screen: (input: ScreenInput, key?: string, language?: Language) =>
@@ -396,8 +556,12 @@ export function connectedChecks(session: Pipeline) {
             ...rest,
             ...(email === undefined
               ? {}
-              : { email: typeof email === "string" ? { address: email } : email }),
-            ...(ip === undefined ? {} : { network: typeof ip === "string" ? { ip } : ip }),
+              : {
+                  email: typeof email === "string" ? { address: email } : email,
+                }),
+            ...(ip === undefined
+              ? {}
+              : { network: typeof ip === "string" ? { ip } : ip }),
           };
         },
         key,
@@ -408,7 +572,10 @@ export function connectedChecks(session: Pipeline) {
     ip: (ip: string | Network, key?: string, context: Metadata = {}) =>
       submit(
         "ip/check",
-        () => ({ ...metadata(context), network: typeof ip === "string" ? { ip } : ip }),
+        () => ({
+          ...metadata(context),
+          network: typeof ip === "string" ? { ip } : ip,
+        }),
         key,
       ),
   });

@@ -2,6 +2,10 @@
 
 ## 1.1.0 · Unreleased
 
+- Add synchronous and background batch checks with per-row validation, ordered receipts and idempotent retries.
+- Stream large inputs into deterministic packets with the local `checks.batches` helper.
+- Support domain restrictions per connection and separate domain and risk level results.
+
 - Breaking change from the tagged SDKs. Consumers must choose their own thresholds and actions when switching to this branch.
 - Expose daily and weekly quotas, usage, remaining checks and UTC reset times in project reports.
 - Validate the usage interval and snapshot, including the exact balance when available.
