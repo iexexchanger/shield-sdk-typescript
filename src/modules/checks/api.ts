@@ -54,7 +54,7 @@ export interface Check {
   readonly id: string;
   readonly status: "passed" | "matched" | "unavailable" | "missing" | "not_applicable";
   readonly weight: number;
-  readonly signal_level?:string;
+  readonly signal_level?: string;
   readonly weight_source: Source;
   readonly threshold: number;
   readonly value?: number;
@@ -114,6 +114,15 @@ const names = (value: unknown): value is string[] =>
   value.length <= 7 &&
   value.every(isName) &&
   new Set(value.map((v) => v.toLowerCase())).size === value.length;
+
+/** Lower bounds are inclusive for both a matched signal and the final score. */
+function levelName(scale: readonly RiskLevel[], score: number): string | undefined {
+  for (let index = scale.length - 1; index >= 0; index--) {
+    const level = scale[index];
+    if (level && score >= level.min) return level.name;
+  }
+  return undefined;
+}
 
 function levels(value: unknown): value is RiskLevel[] {
   if (!Array.isArray(value) || value.length < 3 || value.length > 4) return false;
@@ -254,7 +263,7 @@ function validReport(body: JsonObject, sent: JsonObject): boolean {
       !points(item.points) ||
       !points(item.weight) ||
       (item.signal_level !== undefined &&
-        (item.status !== "matched" || item.signal_level !== [...body.levels].reverse().find(level=>level.min<=Number(item.weight))?.name)) ||
+        (item.status !== "matched" || item.signal_level !== levelName(body.levels, item.weight))) ||
       !source(item.weight_source) ||
       !integer(1, 1000000)(item.threshold) ||
       (item.window_seconds !== undefined && !integer(1, 86400)(item.window_seconds)) ||
@@ -301,7 +310,7 @@ function validReport(body: JsonObject, sent: JsonObject): boolean {
     points(body.risk_score) &&
     body.risk_band === expected &&
     body.risk_band_name === body.band_names[Number(expected.slice(1))] &&
-    body.risk_level === body.levels.filter(({ min }) => min <= score).at(-1)?.name &&
+    body.risk_level === levelName(body.levels, score) &&
     record(parts) &&
     Object.keys(parts).length === 4 &&
     points(parts.email) &&
