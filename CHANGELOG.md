@@ -2,6 +2,9 @@
 
 ## 1.1.0 · Unreleased
 
+- Add session and subject references, network classification, reputation and mandatory restrictions.
+- Publish a generated signal catalog, an input map and offline request validation.
+
 - Add synchronous and background batch checks with per-row validation, ordered receipts and idempotent retries.
 - Stream large inputs into deterministic packets with the local `checks.batches` helper.
 - Support domain restrictions per connection and separate domain and risk level results.

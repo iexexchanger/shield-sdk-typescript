@@ -32,4 +32,32 @@ The response includes `risk_percent` (the score on a 0–100 scale), `risk_level
 
 ## Email domain lists
 
-When an email domain and a configured policy are available, `report.domain_policy` identifies the settings source (`project` or `rule`) and the exact match (`allow`, `deny`, or `none`). An unlisted domain passes unless the project requires an allowlist match. Check `domain_allowed` and `level_allowed` separately. The latter is null when there is no level filter or no risk assessment. When the policy is absent, no list result is available. These fields leave the score unchanged. Your server decides what to do with them.
+When an email domain and a configured policy are available, `report.domain_policy` identifies the settings source (`project` or `rule`) and the exact match (`allow`, `deny`, or `none`). An unlisted domain passes unless the project requires an allowlist match. Check `domain_allowed` and `level_allowed` separately. The latter is null when there is no level filter or no risk assessment. When the policy is absent, no list result is available. A denied domain adds 100 points by default. An unlisted domain in allowlist-only mode adds 95. Both trigger a mandatory restriction even with a zero weight. A permitted domain leaves other checks active.
+
+## Network and policy checks
+
+Narrow untrusted JSON before dispatch. The SDK validates the actual encoded request again.
+
+```ts
+import { isAssessmentInput, signalCatalog } from "@iexexchanger/shield";
+
+const input = {
+  network: { ip_ref: ipRef, session_ref: sessionRef },
+  label: "signup",
+  subject_ref: subjectRef,
+};
+if (!isAssessmentInput(input)) throw new Error("Invalid assessment");
+const report = await shield.checks.assess(input, operationKey);
+const required = report.enforcement?.block_required;
+const reasons = report.enforcement?.reasons ?? [];
+const network = report.network;
+const defaults = signalCatalog;
+```
+
+Use the [field map and signal defaults](docs/api.md#assessment-input-map) to prepare the request. Persist a unique operation key before sending it. Retry an uncertain outcome with the same fields, connection and key. Generate a new key for a different check.
+
+A true block_required means a saved restriction matched. Enforce it on the site even if the score is low. A false value leaves the decision to your policy. A missing restriction result, a partial report or a failed call needs an explicit fallback such as review. Never infer permission from a missing field.
+
+For a timed quota, use a stable subject_ref. A session_ref groups related network observations. Generate these references independently on the server. An ip_ref enables correlation only. To classify a connection, send an authorized raw IP instead. Inspect network.status, connection_type, provider, asn and reputation separately. A null flag means unknown. The abuse score describes prior outcomes and differs from the current risk percentage.
+
+Configure time windows, mandatory signals, label assignments and selection in the project. The API never performs a signup, payment or order. Avoid logging raw inputs and connection URLs.

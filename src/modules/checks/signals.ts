@@ -18,6 +18,28 @@ export const signals = [
   "ip_burst",
   "ip_distinct_mail",
   "mail_distinct_ip",
+  "domain_denied",
+  "domain_not_allowed",
+  "vpn_abuse_history",
+  "rapid_ip_rotation",
+  "rapid_asn_rotation",
+  "session_network_change",
+  "network_abuse_spike",
+  "ip_reputation",
+  "subnet_reputation",
+  "network_automation",
+  "trusted_network_history",
+  "network_residential",
+  "network_mobile",
+  "network_corporate",
+  "network_commercial_vpn",
+  "network_free_vpn",
+  "network_corporate_vpn",
+  "network_public_proxy",
+  "network_residential_proxy",
+  "network_datacenter",
+  "network_cloud",
+  "network_privacy_relay",
 ] as const;
 
 export const reportFields: ReadonlySet<string> = new Set([
@@ -47,6 +69,8 @@ export const reportFields: ReadonlySet<string> = new Set([
   "domain_policy",
   "label_name",
   "rule_name",
+  "network",
+  "enforcement",
 ]);
 
 export const checkFields: ReadonlySet<string> = new Set([

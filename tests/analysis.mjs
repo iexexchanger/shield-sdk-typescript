@@ -1,12 +1,9 @@
 import test from "node:test";
 import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
-import { Shield, riskBand } from "../dist/index.js";
+import { Shield, riskBand, signalCatalog, isAssessmentInput } from "../dist/index.js";
 const fixture = JSON.parse(
-  readFileSync(
-    new URL("./fixtures/sdk/analysis-contract.json", import.meta.url),
-    "utf8",
-  ),
+  readFileSync(new URL("./fixtures/sdk/analysis-contract.json", import.meta.url), "utf8"),
 );
 const shield = Shield.connect({
   baseUrl: "https://shield.example/shield/s/" + "f".repeat(64),
@@ -171,10 +168,7 @@ test("inconsistent reports and incompatible versions are rejected", async (t) =>
   }
 });
 test("local mail features exclude original address", () => {
-  const features = Shield.local().mail.features(
-    "demo@example.org",
-    "s".repeat(48),
-  );
+  const features = Shield.local().mail.features("demo@example.org", "s".repeat(48));
   assert.equal(features.domain, "example.org");
   assert.equal(JSON.stringify(features).includes("demo@"), false);
 });
@@ -365,4 +359,60 @@ test("imports reject invalid identifiers and snapshot reused source objects", as
     message: "invalid_payload",
   });
   assert.equal((await shield.checks.batches([], "test").next()).done, true);
+});
+
+test("accepts scoped identifiers and rejects conflicting mandatory restrictions", async (t) => {
+  const request = {
+    ...fixture.request,
+    subject_ref: "a".repeat(64),
+    network: { ip: "192.0.2.1", session_ref: "b".repeat(64) },
+  };
+  const network = {
+    status: "unknown",
+    connection_type: "unknown",
+    vpn: null,
+    proxy: null,
+    hosting: null,
+    tor: false,
+    residential_proxy: null,
+    reputation: { status: "unknown", abuse_score: null },
+  };
+  const report = {
+    ...fixture.report,
+    network,
+    enforcement: { block_required: true, reasons: ["WINDOW_CLOSED"] },
+  };
+  t.mock.method(
+    globalThis,
+    "fetch",
+    async () =>
+      new Response(JSON.stringify(report), {
+        headers: {
+          "X-Shield-Contract": "1.0",
+          "Content-Type": "application/json",
+        },
+      }),
+  );
+  assert.equal((await shield.checks.assess(request)).enforcement.block_required, true);
+  report.enforcement.block_required = false;
+  await assert.rejects(shield.checks.assess(request));
+  report.enforcement.block_required = true;
+  report.network.session_ref = request.network.session_ref;
+  await assert.rejects(shield.checks.assess(request));
+  await assert.rejects(shield.checks.assess({ ...request, subject_ref: "plain" }));
+});
+
+test("discover signals and narrow untrusted input before connecting", () => {
+  assert.equal(signalCatalog.domain_denied.weight, 100);
+  assert.ok(Object.isFrozen(signalCatalog.tor));
+  assert.equal(isAssessmentInput({ network: { ip_ref: "a".repeat(64) } }), true);
+  assert.equal(isAssessmentInput({ network: { ip: "192.0.2.1", ip_ref: "a".repeat(64) } }), false);
+  assert.equal(
+    isAssessmentInput({
+      behavior: { automated: false },
+      domain: "example.org",
+    }),
+    false,
+  );
+  assert.equal(isAssessmentInput({ behavior: { automated: false }, marks: ["aa", "aa"] }), false);
 });

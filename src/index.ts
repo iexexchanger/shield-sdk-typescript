@@ -3,11 +3,14 @@
 export { Shield } from "./shield.js";
 export { ShieldError } from "./error.js";
 export type { Config } from "./core/configuration/options.js";
-export { riskBand } from "./modules/checks/api.js";
+export { signalCatalog } from "./modules/checks/catalog.js";
+export { riskBand, isAssessmentInput } from "./modules/checks/api.js";
 export type {
   Input,
   Email,
   Network,
+  NetworkResult,
+  Enforcement,
   Context,
   Metadata,
   ScreenInput,
