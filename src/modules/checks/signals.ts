@@ -44,6 +44,7 @@ export const reportFields: ReadonlySet<string> = new Set([
   "risk_level",
   "risk_band_name",
   "levels_source",
+  "domain_policy",
   "label_name",
   "rule_name",
 ]);

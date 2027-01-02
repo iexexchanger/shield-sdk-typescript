@@ -29,3 +29,7 @@ The first report inherits the project settings. The second scores 47 points in R
 The response includes `risk_percent` (the score on a 0–100 scale), `risk_level` (three or four overall levels), `risk_band`, and `risk_band_name` (two to seven detailed ranges). Missing measurements yield null scores. The percentage is not a probability. A matched rule also returns `label_name` and `rule_name`. Each scale and weight identifies its source, in order of precedence `request`, `rule`, `project`, `admin`, `system`. On a match, `signal_level` classifies the configured weight. A correlated signal may contribute zero points even if it matched. Your backend owns the business decision and payment verification.
 
 [MIT](LICENSE) © 2027 iEXExchanger
+
+## Email domain lists
+
+When an email domain and a configured policy are available, `report.domain_policy` identifies the settings source (`project` or `rule`) and the exact match (`allow`, `deny`, or `none`). An unlisted domain passes unless the project requires an allowlist match. Check `domain_allowed` and `level_allowed` separately. The latter is null when there is no level filter or no risk assessment. When the policy is absent, no list result is available. These fields leave the score unchanged. Your server decides what to do with them.

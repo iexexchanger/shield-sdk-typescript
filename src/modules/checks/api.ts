@@ -71,6 +71,12 @@ export interface Report {
   readonly assessment_id: string;
   readonly evaluated_at: string;
   readonly label_name?: string;
+  readonly domain_policy?: {
+    readonly source: "project" | "rule";
+    readonly match: "allow" | "deny" | "none";
+    readonly domain_allowed: boolean;
+    readonly level_allowed: boolean | null;
+  };
   readonly rule_name?: string;
   readonly label?: string;
   readonly marks?: readonly string[];
@@ -208,6 +214,21 @@ function validInput(fields: JsonObject): boolean {
 function validReport(body: JsonObject, sent: JsonObject): boolean {
   const input = sent as Input;
   const settings = input.risk_settings;
+  const policy = body.domain_policy;
+  if (
+    "domain_policy" in body &&
+    (!input.email ||
+      !record(policy) ||
+      Object.keys(policy).length !== 4 ||
+      !choice("project", "rule")(policy.source) ||
+      (policy.source === "rule" && !body.rule_name) ||
+      !choice("allow", "deny", "none")(policy.match) ||
+      typeof policy.domain_allowed !== "boolean" ||
+      (policy.match !== "none" && policy.domain_allowed !== (policy.match === "allow")) ||
+      (policy.level_allowed !== null &&
+        (typeof policy.level_allowed !== "boolean" || body.risk_level === null)))
+  )
+    return false;
   if (
     Object.keys(body).some((field) => !reportFields.has(field)) ||
     typeof body.assessment_id !== "string" ||

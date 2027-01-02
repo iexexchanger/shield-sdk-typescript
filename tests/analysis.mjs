@@ -24,6 +24,30 @@ test("request metadata and actual risk scale", async (t) => {
   for (let i = 0; i <= 100; i++)
     assert.equal(riskBand(i, fixture.report.thresholds), "R" + Math.min(i, 6));
 });
+test("domain and level checks are separate and cannot contain site actions", async (t) => {
+  const request = { ...fixture.request, email: { domain: "example.org" } };
+  const policy = { source: "project", match: "allow", domain_allowed: true, level_allowed: false };
+  let domain_policy = policy;
+  t.mock.method(
+    globalThis,
+    "fetch",
+    async () =>
+      new Response(JSON.stringify({ ...fixture.report, domain_policy }), {
+        headers: { "X-Shield-Contract": "1.0", "Content-Type": "application/json" },
+      }),
+  );
+  const result = await shield.checks.assess(request);
+  assert.deepEqual(result.domain_policy, policy);
+  for (const change of [
+    { action: "allow" },
+    { match: "deny" },
+    { source: "rule" },
+    { level_allowed: "yes" },
+  ]) {
+    domain_policy = { ...policy, ...change };
+    await assert.rejects(shield.checks.assess(request), { message: "invalid_response" });
+  }
+});
 test("invalid requests cannot reach the transport", async (t) => {
   const send = t.mock.method(globalThis, "fetch", () => {
     throw Error();
@@ -54,6 +78,14 @@ test("inconsistent reports and incompatible versions are rejected", async (t) =>
   );
   for (const change of [
     { label: "mismatch" },
+    {
+      domain_policy: {
+        source: "project",
+        match: "allow",
+        domain_allowed: true,
+        level_allowed: null,
+      },
+    },
     { risk_band: "R0" },
     { decision: "allow" },
     { applied_decision: "allow" },
