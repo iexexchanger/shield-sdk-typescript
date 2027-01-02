@@ -16,6 +16,7 @@ export type {
   Thresholds,
   RiskBand,
   RiskLevel,
+  RiskLevelType,
   RiskSettings,
 } from "./modules/checks/api.js";
 export type { UsageQuery, UsageSnapshot } from "./modules/reports/api.js";

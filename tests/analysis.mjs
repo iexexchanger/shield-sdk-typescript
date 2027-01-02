@@ -56,6 +56,16 @@ test("invalid requests cannot reach the transport", async (t) => {
     {},
     { label: "x" },
     { ...fixture.request, risk_settings: { levels: [] } },
+    {
+      ...fixture.request,
+      risk_settings: {
+        levels: [
+          { name: "low", min: 0 },
+          { name: "moderate", min: 30 },
+          { name: "high", min: 70 },
+        ],
+      },
+    },
     { ...fixture.request, risk_settings: { thresholds: [10], band_names: ["Low", "low"] } },
     { ...fixture.request, action: "signup" },
     { ...fixture.request, marks: ["x", "x"] },
@@ -95,6 +105,13 @@ test("inconsistent reports and incompatible versions are rejected", async (t) =>
     { risk_percent: 8 },
     { risk_band_name: "foo" },
     { levels: [] },
+    {
+      levels: [
+        { name: "low", min: 0 },
+        { name: "medium", min: 30 },
+        { name: "severe", min: 70 },
+      ],
+    },
     { reasons: [] },
     { risk_score: 8 },
     { risk_score: 9, risk: { ...fixture.report.risk, behavior: 9 } },

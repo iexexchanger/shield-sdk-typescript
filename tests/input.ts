@@ -1,5 +1,14 @@
 import { Shield, type Input, type Report, type UsageSnapshot } from "../dist/index.js";
 declare const client: ReturnType<typeof Shield.connect>;
+const riskLevels: NonNullable<Input["risk_settings"]>["levels"] = [
+  { name: "low", min: 0 },
+  { name: "medium", min: 25 },
+  { name: "high", min: 70 },
+  { name: "critical", min: 95 },
+];
+client.checks.assess({ behavior: { automated: true }, risk_settings: { levels: riskLevels } });
+// @ts-expect-error Overall risk identifiers have fixed positions.
+const badLevel: (typeof riskLevels)[1] = { name: "high", min: 25 };
 const minimal: Input = { behavior: { automated: false } };
 const report: Promise<Report> = client.checks.assess(minimal);
 client.checks.screen({

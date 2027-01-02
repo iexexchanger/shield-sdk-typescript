@@ -16,13 +16,20 @@ import { checkFields, reportFields, signals } from "./signals.js";
 type Source = "system" | "project" | "rule" | "admin" | "request";
 export type RiskBand = "R0" | "R1" | "R2" | "R3" | "R4" | "R5" | "R6";
 export type Thresholds = readonly [number, number?, number?, number?, number?, number?];
-export interface RiskLevel {
-  readonly name: string;
+const levelTypes = ["low", "medium", "high", "critical"] as const;
+export type RiskLevelType = (typeof levelTypes)[number];
+export interface RiskLevel<T extends RiskLevelType = RiskLevelType> {
+  readonly name: T;
   readonly min: number;
 }
 export type RiskSettings = {
   readonly thresholds?: Thresholds;
-  readonly levels?: readonly [RiskLevel, RiskLevel, RiskLevel, RiskLevel?];
+  readonly levels?: readonly [
+    RiskLevel<"low">,
+    RiskLevel<"medium">,
+    RiskLevel<"high">,
+    RiskLevel<"critical">?,
+  ];
   readonly band_names?: readonly string[];
   readonly weights?: Partial<Record<(typeof signals)[number], number>>;
 };
@@ -54,7 +61,7 @@ export interface Check {
   readonly id: string;
   readonly status: "passed" | "matched" | "unavailable" | "missing" | "not_applicable";
   readonly weight: number;
-  readonly signal_level?: string;
+  readonly signal_level?: RiskLevelType;
   readonly weight_source: Source;
   readonly threshold: number;
   readonly value?: number;
@@ -85,7 +92,7 @@ export interface Report {
   readonly risk_score: number | null;
   readonly risk_band: RiskBand | null;
   readonly risk_percent: number | null;
-  readonly risk_level: string | null;
+  readonly risk_level: RiskLevelType | null;
   readonly risk_band_name: string | null;
   readonly levels: readonly RiskLevel[];
   readonly levels_source: Source;
@@ -122,7 +129,7 @@ const names = (value: unknown): value is string[] =>
   new Set(value.map((v) => v.toLowerCase())).size === value.length;
 
 /** Lower bounds are inclusive for both a matched signal and the final score. */
-function levelName(scale: readonly RiskLevel[], score: number): string | undefined {
+function levelName(scale: readonly RiskLevel[], score: number): RiskLevelType | undefined {
   for (let index = scale.length - 1; index >= 0; index--) {
     const level = scale[index];
     if (level && score >= level.min) return level.name;
@@ -133,20 +140,18 @@ function levelName(scale: readonly RiskLevel[], score: number): string | undefin
 function levels(value: unknown): value is RiskLevel[] {
   if (!Array.isArray(value) || value.length < 3 || value.length > 4) return false;
   let previous = -1;
-  const labels: string[] = [];
-  for (const level of value) {
+  for (const [index, level] of value.entries()) {
     if (
       !matches(level, { name: validText, min: points }) ||
-      !validText(level.name) ||
+      level.name !== levelTypes[index] ||
       !points(level.min) ||
       level.min <= previous ||
       (previous === -1 && level.min !== 0)
     )
       return false;
-    labels.push(level.name);
     previous = level.min;
   }
-  return names(labels);
+  return true;
 }
 
 /** Interpret a measured score on the exact scale returned by the server. */
