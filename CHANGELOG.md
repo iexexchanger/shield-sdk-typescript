@@ -3,6 +3,7 @@
 ## 1.1.0 · Unreleased
 
 - Breaking change from the tagged SDKs. Consumers must choose their own thresholds and actions when switching to this branch.
+- Expose daily and weekly quotas, usage, remaining checks and UTC reset times in project reports.
 - Validate the usage interval and snapshot, including the exact balance when available.
 - Reject inconsistent scores, observation states and unknown report fields.
 - Support Shield contract 1.0 with optional labels, marks and risk settings.

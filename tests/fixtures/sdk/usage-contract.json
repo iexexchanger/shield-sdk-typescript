@@ -34,5 +34,33 @@
     { "snapshot_id": "" },
     { "data_until": "2027-01-03T00:00:00Z" },
     { "schema_version": "other" }
+  ],
+  "project_balance": {
+    "shared": true,
+    "available": 47,
+    "quota": 50,
+    "daily": {
+      "quota": 3,
+      "used": 3,
+      "available": 0,
+      "resets_at": "2027-01-03T00:00:00Z"
+    },
+    "weekly": {
+      "quota": 0,
+      "used": 5,
+      "available": null,
+      "resets_at": "2027-01-04T00:00:00Z"
+    }
+  },
+  "invalid_periods": [
+    {"daily": {"available": 1}},
+    {"daily": {"used": -1}},
+    {"weekly": {"available": 0}},
+    {"weekly": {"resets_at": "yesterday"}},
+    {"weekly": {"used": 2}},
+    {"weekly": {"resets_at": "2027-01-03T00:00:00Z"}},
+    {"daily": null},
+    {"weekly": null},
+    {"daily": {"quota": 1000000001}}
   ]
 }

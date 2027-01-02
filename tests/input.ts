@@ -34,3 +34,5 @@ const usage: Promise<UsageSnapshot> = client.reports.usage({
 });
 // @ts-expect-error A connection may not see the shared balance.
 const remaining: number = (await usage).balance.available;
+const today: number | undefined = (await usage).balance.daily?.used;
+const remainingWeek: number | null | undefined = (await usage).balance.weekly?.available;

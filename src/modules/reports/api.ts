@@ -10,6 +10,14 @@ export interface UsageQuery {
   readonly to: string;
 }
 
+/** Calendar usage at snapshot time. A zero quota leaves the period uncapped. */
+export interface UsagePeriod {
+  readonly quota: number;
+  readonly used: number;
+  readonly available: number | null;
+  readonly resets_at: string;
+}
+
 /** A separate connection can see usage without seeing the project's remaining quota. */
 export interface UsageSnapshot {
   readonly schema_version: "reports-1";
@@ -26,6 +34,8 @@ export interface UsageSnapshot {
     readonly available: number | null;
     readonly quota?: number;
     readonly per_minute?: number;
+    readonly daily?: UsagePeriod;
+    readonly weekly?: UsagePeriod;
     readonly license_package?: boolean;
     readonly access_until?: string;
   };
@@ -51,6 +61,35 @@ function validPeriod(query: JsonObject): boolean {
   return duration > 0n && duration <= maxPeriod;
 }
 
+const quota = integer(0, 1_000_000_000);
+const dayMs = 86_400_000;
+
+/** Validate the counter and its UTC reset against the original snapshot, including retries. */
+function validWindow(value: unknown, reset: number): value is UsagePeriod {
+  return (
+    record(value) &&
+    quota(value.quota) &&
+    counter(value.used) &&
+    value.available === (value.quota === 0 ? null : Math.max(0, value.quota - value.used)) &&
+    timestamp(value.resets_at) &&
+    nanos(value.resets_at) === BigInt(reset) * 1_000_000n
+  );
+}
+
+/** Old snapshots and scoped connections omit both project counters. */
+function validWindows(balance: JsonObject, captured: string): boolean {
+  const { daily, weekly } = balance;
+  if (daily === undefined && weekly === undefined) return true;
+  const day = Math.floor(instant(captured) / dayMs) * dayMs;
+  const daysUntilMonday = 7 - ((new Date(day).getUTCDay() + 6) % 7);
+  return (
+    counter(balance.available) &&
+    validWindow(daily, day + dayMs) &&
+    validWindow(weekly, day + daysUntilMonday * dayMs) &&
+    weekly.used >= daily.used
+  );
+}
+
 /** Validate both the requested end and the database snapshot time before exposing counters. */
 function validSnapshot(body: JsonObject, end: string): boolean {
   const balance = body.balance;
@@ -68,6 +107,7 @@ function validSnapshot(body: JsonObject, end: string): boolean {
     (body.reported_retries === null || counter(body.reported_retries)) &&
     record(balance) &&
     typeof balance.shared === "boolean" &&
+    validWindows(balance, body.as_of) &&
     (balance.available === null || counter(balance.available)) &&
     (balance.quota === undefined || counter(balance.quota)) &&
     (balance.per_minute === undefined || counter(balance.per_minute)) &&

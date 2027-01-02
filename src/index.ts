@@ -19,4 +19,4 @@ export type {
   RiskLevelType,
   RiskSettings,
 } from "./modules/checks/api.js";
-export type { UsageQuery, UsageSnapshot } from "./modules/reports/api.js";
+export type { UsagePeriod, UsageQuery, UsageSnapshot } from "./modules/reports/api.js";

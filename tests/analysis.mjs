@@ -165,6 +165,20 @@ test("usage validates the snapshot even for HTTP 200", async (t) => {
   );
   const result = await shield.reports.usage(usage.query);
   assert.deepEqual(result, usage.snapshot);
+  body = { ...usage.snapshot, balance: usage.project_balance };
+  const project = await shield.reports.usage(usage.query);
+  assert.deepEqual(project.balance, usage.project_balance);
+  assert.ok(Object.isFrozen(project.balance.daily));
+  for (const change of usage.invalid_periods) {
+    const balance = structuredClone(usage.project_balance);
+    for (const [key, patch] of Object.entries(change)) {
+      balance[key] = patch === null ? null : { ...balance[key], ...patch };
+    }
+    body = { ...usage.snapshot, balance };
+    await assert.rejects(shield.reports.usage(usage.query), {
+      message: "invalid_response",
+    });
+  }
   for (const change of usage.invalid_snapshots) {
     body = { ...usage.snapshot, ...change };
     await assert.rejects(shield.reports.usage(usage.query), { message: "invalid_response" });
